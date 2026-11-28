@@ -3816,6 +3816,10 @@ void BambuddyAPIComponent::start_console_server() {
   cfg.server_port      = CONSOLE_PUSH_PORT;
   cfg.stack_size       = 6144;
   cfg.max_uri_handlers = 8;
+  // Its stack in PSRAM, like the HTTP task's: the handlers only parse a push
+  // and update state, never touch flash, so they don't need internal RAM.
+  if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0)
+    cfg.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
 
   httpd_handle_t server = nullptr;
   esp_err_t err = httpd_start(&server, &cfg);

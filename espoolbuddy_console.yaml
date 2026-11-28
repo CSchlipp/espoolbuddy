@@ -72,6 +72,12 @@ esp32:
       # -O2 instead of -Os: faster LVGL rendering and JSON parsing at the cost
       # of a larger binary (plenty of room in 16 MB flash).
       CONFIG_COMPILER_OPTIMIZATION_PERF: "y"
+      # Network memory in PSRAM, so internal RAM keeps the large blocks a TLS
+      # handshake needs. mbedTLS allocates with malloc(), whose larger blocks
+      # bambuddy_api sends to PSRAM (its 16 KB receive buffer among them), and
+      # WiFi and lwIP put their packet buffers there.
+      CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC: "y"
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
     advanced:
       # ESPHome's own "loopTask" (esp32/core.cpp) runs setup()/App.loop() —
       # including lv_timer_handler() and every interval lambda — on a
