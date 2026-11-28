@@ -29,6 +29,22 @@ through every screen.
   <img src="images/ui/full/assigned.png" alt="Spool view with the green banner Assigned: AMS-A · Slot 4" width="360">
   <img src="images/ui/full/timeout.png" alt="NFC tab back to Place spool tag on reader, with Timed out — rescan to assign in the header" width="360">
 
+  With a Bambuddy that has the pending load (bambuddy#3756), Bambuddy picks
+  the slot instead of the console. It waits for the slot to finish loading
+  (up to 30 s), so the banner shows *Loading into AMS-A · Slot 4...* in place
+  of the countdown meanwhile. It leaves a spool with a Bambu RFID tag to the
+  tag, moves the spool out of any slot it was assigned to before, and assigns
+  nothing when two slots are loaded at once or when the slot already has a
+  spool on a printer that is printing. When nothing was assigned, an amber
+  banner beside **Done** says why for 8 s; assign the spool on the AMS tab
+  instead. If the printer was off, the spool is still assigned and the
+  banner says the slot's settings go out when the printer is back. An older
+  Bambuddy keeps the console's own matching described above.
+
+  <img src="images/ui/full/assign-loading.png" alt="Spool view with a teal banner Loading into AMS-A · Slot 4... beside Done" width="360">
+  <img src="images/ui/full/assign-failed.png" alt="Spool view with an amber banner Two slots loaded, Assign it on the AMS tab, beside Done" width="360">
+  <img src="images/ui/full/assign-offline.png" alt="Spool view with an amber banner Assigned: AMS-A · Slot 4, Printer offline: sent when it's back" width="360">
+
 - **Removing a spool from the AMS behaves like scanning it**: when a known,
   already-loaded spool is taken out of an AMS slot, ESPoolBuddy treats that
   exactly like the tag being scanned again (same chime, same jump to the NFC

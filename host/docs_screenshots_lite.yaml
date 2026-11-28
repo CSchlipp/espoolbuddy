@@ -126,6 +126,23 @@ esphome:
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: timeout}
 
+        # ==== Bambuddy's pending load (bambuddy#3756) ====
+        - lambda: 'bambuddy->on_tag_scanned("04A1B2C3D4E5F6", "", 0x00, "ntag", nullptr, "ndef");'
+        - delay: 1200ms
+        - lambda: 'bambuddy->sim_pending_load("pending", 0, 3);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: assign-loading}
+        - lambda: 'bambuddy->sim_pending_load("failed", -1, -1, true, false, "several_slots_loaded");'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: assign-failed}
+        - lambda: 'bambuddy->dismiss_spool();'
+        - lambda: 'bambuddy->on_tag_scanned("04A1B2C3D4E5F6", "", 0x00, "ntag", nullptr, "ndef");'
+        - delay: 1200ms
+        - lambda: 'bambuddy->sim_pending_load("assigned", 0, 3, false, true);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: assign-offline}
+        - delay: 6s  # cleared 6 s after an assignment whose settings wait
+
         # ==== Unlinked tags ====
         - lambda: 'bambuddy->on_tag_scanned("04DEADBEEF0001", "", 0x00, "ntag", nullptr, "ndef");'
         - delay: 1200ms

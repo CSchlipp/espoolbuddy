@@ -210,15 +210,20 @@ void BambuddyAPIComponent::setup() {
 void BambuddyAPIComponent::loop() {
   const uint32_t now = millis();
   auto &ds = display_state_;
+  if (assign_note_clear_ms_ != 0 && (int32_t)(now - assign_note_clear_ms_) >= 0) {
+    clear_assign_note_locked();
+  }
   if (assign_clear_ms_ != 0 && (int32_t)(now - assign_clear_ms_) >= 0) {
     assign_clear_ms_ = 0;
     ds.assign_success = false;
     ds.assign_slot_desc.clear();
+    ds.assign_warn.clear();
     ds.spool_selected = false;
     ds.current_filament = FilamentInfo{};
     ds.nfc_state = NFCTagState::ABSENT;
   }
-  if (pending_assign_spool_id_ != 0 && (int32_t)(now - pending_assign_expiry_ms_) >= 0) {
+  if (pending_assign_spool_id_ != 0 && !pending_load_loading_ &&
+      (int32_t)(now - pending_assign_expiry_ms_) >= 0) {
     // Same as the real component's TTL expiry (bambuddy_api.cpp maintenance block).
     pending_assign_spool_id_ = 0;
     ds.spool_assign_expiry_ms = 0;
@@ -401,6 +406,7 @@ void BambuddyAPIComponent::create_spool_from_tag() {
   ds.propose_archive = false;
   ds.assign_success = false;
   ds.assign_slot_desc.clear();
+  clear_assign_note_locked();
   unlinked_tag_expiry_ms_ = 0;
   ds.unlinked_tag_expiry_ms = 0;
   pending_assign_spool_id_ = s.id;
@@ -576,6 +582,7 @@ void BambuddyAPIComponent::on_tag_scanned(const std::string &uid, const std::str
   ds.propose_archive = false;
   ds.assign_success = false;
   ds.assign_slot_desc.clear();
+  clear_assign_note_locked();
   ds.status_message = "Spool: " + fi.spool_name;
   pending_assign_spool_id_ = s->id;
   pending_assign_expiry_ms_ = millis() + ASSIGN_TTL_MS;
@@ -681,6 +688,22 @@ void BambuddyAPIComponent::sim_assign_timeout() {
   display_state_.spool_assign_expiry_ms = pending_assign_expiry_ms_;
 }
 
+void BambuddyAPIComponent::sim_pending_load(const char *state, int ams_id, int tray_id, bool configured,
+                                            bool printer_offline, const char *reason) {
+  if (pending_assign_spool_id_ == 0) {
+    set_status("No spool waiting to be assigned");
+    return;
+  }
+  PendingLoadResult r;
+  r.state = state;
+  r.ams_id = ams_id;
+  r.tray_id = tray_id;
+  r.configured = configured;
+  r.printer_offline = printer_offline;
+  r.reason = reason;
+  apply_pending_load_locked(r, millis());
+}
+
 void BambuddyAPIComponent::sim_plate_clear() { display_state_.awaiting_plate_clear = true; }
 
 // What api_get_ams() does when a known spool disappears from its slot: the
@@ -702,6 +725,7 @@ void BambuddyAPIComponent::sim_ams_remove() {
       ds.last_tag_uid = "ams:" + std::to_string(s->id);
       ds.assign_success = false;
       ds.assign_slot_desc.clear();
+      clear_assign_note_locked();
       ds.propose_archive = false;
       pending_assign_spool_id_ = s->id;
       pending_assign_expiry_ms_ = millis() + ASSIGN_TTL_MS;
