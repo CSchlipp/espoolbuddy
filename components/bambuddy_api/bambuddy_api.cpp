@@ -454,7 +454,13 @@ void BambuddyAPIComponent::http_task_loop() {
     // and the NFC page clears promptly on TTL expiry or after assign display.
     {
       lock_state();
-      if (pending_assign_spool_id_ > 0 && now >= pending_assign_expiry_ms_) {
+      // With Bambuddy matching, its "expired" ends the window: a load in the
+      // last seconds may not be polled yet, and a DELETE would cancel it. The
+      // 5 s grace covers a Bambuddy that stops answering. While it reports a
+      // slot loading, the window is seen through.
+      uint32_t grace = local_assign_matching() ? 0 : 5000;
+      if (pending_assign_spool_id_ > 0 && !pending_load_loading_ &&
+          now >= pending_assign_expiry_ms_ + grace) {
         ESP_LOGI(TAG, "Auto-assign TTL expired for spool %d",
                  pending_assign_spool_id_);
         pending_assign_spool_id_ = 0;
@@ -470,9 +476,13 @@ void BambuddyAPIComponent::http_task_loop() {
           display_state_.last_tag_uid.clear();
         }
       }
+      if (assign_note_clear_ms_ > 0 && now >= assign_note_clear_ms_) {
+        clear_assign_note_locked();
+      }
       if (assign_clear_ms_ > 0 && now >= assign_clear_ms_) {
         display_state_.assign_success = false;
         display_state_.assign_slot_desc.clear();
+        display_state_.assign_warn.clear();
         display_state_.spool_selected = false;
         display_state_.current_filament = FilamentInfo{};
         assign_clear_ms_ = 0;
@@ -776,7 +786,9 @@ void BambuddyAPIComponent::http_task_loop() {
       did_work = true;
     }
 
-    if (pending_assign_spool_id_ > 0 &&
+    service_pending_load(now);
+
+    if (pending_assign_spool_id_ > 0 && local_assign_matching() &&
                now - last_ams_fast_poll_ms_ >= 5000) {
       // While an auto-assign is pending, poll AMS every 5 s (instead of waiting
       // the full 30 s interval) so slot-load detection fires quickly within the
@@ -970,6 +982,7 @@ void BambuddyAPIComponent::on_tag_scanned(const std::string &uid,
   pending_assign_spool_id_              = 0;
   pending_assign_expiry_ms_             = 0;
   display_state_.spool_assign_expiry_ms = 0;
+  clear_assign_note_locked();
   display_state_.spool_selected         = false;
   display_state_.current_filament       = FilamentInfo{};
   display_state_.current_filament.tray_uuid  = tray_uuid;
@@ -1671,6 +1684,11 @@ bool BambuddyAPIComponent::api_register_device() {
   std::string resp;
   if (!http_post("/devices/register", js.str(), resp)) return false;
 
+  // bambuddy#3756: Bambuddy matches AMS loads when it offers "pending_load".
+  backend_pending_load_ = json_list_has(resp, "features", "pending_load");
+  ESP_LOGI(TAG, "Slot matching for scan + load: %s",
+           backend_pending_load_ ? "Bambuddy's pending load" : "local");
+
   // Parse server-side calibration if provided
   float cal = parse_json_float(resp, "calibration_factor", calibration_factor_);
   float tare = parse_json_float(resp, "tare_offset", tare_offset_);
@@ -1759,6 +1777,15 @@ void BambuddyAPIComponent::api_heartbeat() {
   }
 
   heartbeat_fail_count_ = 0;
+  {
+    // A Bambuddy update or downgrade while the console runs.
+    bool offered = json_list_has(resp, "features", "pending_load");
+    if (offered != backend_pending_load_) {
+      backend_pending_load_ = offered;
+      ESP_LOGI(TAG, "Slot matching for scan + load: %s",
+               offered ? "Bambuddy's pending load" : "local");
+    }
+  }
   lock_state();
   display_state_.backend_state = BackendState::REGISTERED;
   // nfc_ok is deliberately not touched here: it belongs to the NFC component,
@@ -1895,6 +1922,8 @@ void BambuddyAPIComponent::activate_spool(FilamentInfo fi,
   pending_assign_spool_id_              = spool_id;
   pending_assign_expiry_ms_             = expiry;
   display_state_.spool_assign_expiry_ms = expiry;
+  pending_assign_gen_++;
+  clear_assign_note_locked();
   assign_clear_ms_ = 0;
   if (spool_id > 0) {
     ESP_LOGD(TAG, "activate_spool: spool %d uid='%s' src=%d TTL=%lus",
@@ -2981,7 +3010,7 @@ void BambuddyAPIComponent::api_get_ams() {
     sel_printer = display_state_.selected_printer_id;
     unlock_state();
 
-    if (pending_id > 0 && millis() < expiry) {
+    if (pending_id > 0 && millis() < expiry && local_assign_matching()) {
       bool assigned = false;
       for (const auto &unit : units) {
         if (unit.is_vt || assigned) continue;  // skip external bypass trays
@@ -3007,12 +3036,8 @@ void BambuddyAPIComponent::api_get_ams() {
               lock_state();
               pending_assign_spool_id_ = 0;
               display_state_.spool_assign_expiry_ms = 0;
-              // Build slot label e.g. "AMS-B · Slot 2"
-              char desc[32];
-              snprintf(desc, sizeof(desc), "AMS-%c \xC2\xB7 Slot %d",
-                       'A' + (char)(unit.id % 26), tray.slot + 1);
               display_state_.assign_success = true;
-              display_state_.assign_slot_desc = std::string(desc);
+              display_state_.assign_slot_desc = slot_desc(unit.id, tray.slot);
               unlock_state();
               assign_clear_ms_ = millis() + 4000;  // clear NFC page after 4 s
               // Bambuddy does not clear a spool's storage location on its own
@@ -3341,6 +3366,84 @@ bool BambuddyAPIComponent::api_assign_spool(int spool_id,
              spool_id, pid, ams_id, tray_id);
   }
   return ok;
+}
+
+// ---------------------------------------------------------------------------
+// Pending load (bambuddy#3756): Bambuddy matches the AMS load
+// ---------------------------------------------------------------------------
+
+void BambuddyAPIComponent::service_pending_load(uint32_t now) {
+  if (!backend_pending_load_) return;
+  lock_state();
+  int spool_id = pending_assign_spool_id_;
+  uint32_t gen = pending_assign_gen_;
+  uint32_t expiry = pending_assign_expiry_ms_;
+  std::string printer_id = display_state_.selected_printer_id;
+  unlock_state();
+  const std::string path = "/devices/" + device_id_ + "/pending-load";
+  std::string resp;
+
+  if (spool_id == 0) {
+    // Done, unlink, a timeout or a new tag: Bambuddy stops waiting too.
+    if (pending_load_posted_spool_ != 0) {
+      pending_load_posted_spool_ = 0;
+      http_request(HTTP_METHOD_DELETE, backend_url_for("/api/v1/spoolbuddy", path), "", resp,
+                   5000, true, false);
+    }
+    return;
+  }
+
+  if (gen != pending_load_posted_gen_) {
+    int pid = (int) strtol(printer_id.c_str(), nullptr, 10);
+    if (pid <= 0) return;  // no printer yet; try again on the next pass
+    pending_load_posted_gen_ = gen;
+    int timeout_s = expiry > now ? (int) ((expiry - now + 999) / 1000) : 0;
+    timeout_s = std::max(10, std::min(600, timeout_s));
+    std::ostringstream js;
+    js << "{\"spool_id\":" << spool_id << ",\"printer_id\":" << pid << ",\"timeout_s\":" << timeout_s << "}";
+    int status = 0;
+    if (http_post(path, js.str(), resp, &status)) {
+      pending_load_posted_spool_ = spool_id;
+      pending_load_fallback_ = false;
+      last_pending_load_poll_ms_ = now;
+      ESP_LOGI(TAG, "Pending load: spool %d on printer %d for %d s", spool_id, pid, timeout_s);
+    } else {
+      // Another device's pending load on this printer (409), or Bambuddy
+      // refused it: match this arming locally, as before pending_load.
+      pending_load_posted_spool_ = 0;
+      pending_load_fallback_ = true;
+      ESP_LOGW(TAG, "Pending load for spool %d refused (HTTP %d), matching locally", spool_id, status);
+    }
+    return;
+  }
+
+  if (pending_load_posted_spool_ == 0 || now - last_pending_load_poll_ms_ < 2000) return;
+  last_pending_load_poll_ms_ = now;
+  if (http_request(HTTP_METHOD_GET, backend_url_for("/api/v1/spoolbuddy", path), "", resp, 5000, true,
+                   false))
+    apply_pending_load_result(resp, gen, now);
+}
+
+void BambuddyAPIComponent::apply_pending_load_result(const std::string &resp, uint32_t gen, uint32_t now) {
+  ESP_LOGD(TAG, "Pending load: %s", resp.c_str());
+  PendingLoadResult r;
+  r.state = parse_json_string(resp, "state");
+  r.ams_id = parse_json_int(resp, "ams_id", -1);
+  r.tray_id = parse_json_int(resp, "tray_id", -1);
+  r.configured = parse_json_bool(resp, "configured", true);
+  r.printer_offline = parse_json_bool(resp, "printer_offline", false);
+  r.reason = parse_json_string(resp, "reason");
+  int spool_id = pending_load_posted_spool_;
+  if (r.state != "pending") pending_load_posted_spool_ = 0;  // ended: nothing to DELETE
+  lock_state();
+  // Re-armed or cleared meanwhile: this result is for an earlier pending load.
+  bool ours = gen == pending_assign_gen_ && pending_assign_spool_id_ != 0;
+  bool assigned = ours && apply_pending_load_locked(r, now);
+  unlock_state();
+  if (!ours || r.state == "pending") return;
+  ESP_LOGI(TAG, "Pending load of spool %d: %s%s%s", spool_id, r.state.c_str(),
+           r.reason.empty() ? "" : ", ", r.reason.c_str());
+  if (assigned && clear_location_on_ams_load_) api_set_spool_location(spool_id, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -5117,6 +5220,8 @@ void BambuddyAPIComponent::record_scale_weight(int spool_id, float total_grams) 
   if (pending_assign_spool_id_ > 0 && pending_assign_spool_id_ == spool_id) {
     pending_assign_expiry_ms_ = millis() + ASSIGN_TTL_MS;
     display_state_.spool_assign_expiry_ms = pending_assign_expiry_ms_;
+    pending_assign_gen_++;  // a new pending load, which replaces the device's own
+    clear_assign_note_locked();
   }
   unlock_state();
   HttpJob job;
@@ -5202,6 +5307,7 @@ void BambuddyAPIComponent::api_link_tag(int spool_id, const std::string &uid,
     unlinked_tag_expiry_ms_ = 0;
     display_state_.unlinked_tag_expiry_ms = 0;
     pending_assign_spool_id_ = 0;
+    clear_assign_note_locked();
     unlock_state();
     if (!erase_uid.empty() && nfc_ != nullptr) {
       nfc_->request_erase(erase_uid);
@@ -5215,6 +5321,8 @@ void BambuddyAPIComponent::api_link_tag(int spool_id, const std::string &uid,
     pending_assign_spool_id_  = spool_id;
     pending_assign_expiry_ms_ = millis() + ASSIGN_TTL_MS;
     display_state_.spool_assign_expiry_ms = pending_assign_expiry_ms_;
+    pending_assign_gen_++;
+    clear_assign_note_locked();
     unlinked_tag_expiry_ms_   = 0;
     display_state_.unlinked_tag_expiry_ms = 0;
     FilamentInfo seed{};

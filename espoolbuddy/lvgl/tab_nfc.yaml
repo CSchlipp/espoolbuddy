@@ -335,6 +335,31 @@ obj:
                           text_color: 0xA5A5FF
                           text_align: CENTER
                           align: CENTER
+                # ---- Pending load note (bambuddy#3756): a slot loading, or why
+                # nothing was assigned. Takes Quick Weight's and Print Label's
+                # place (app.yaml hides them) so Done stays reachable.
+                - obj:
+                    id: nfc_assign_note
+                    flex_grow: 2
+                    height: 50
+                    bg_color: 0x332610
+                    bg_opa: COVER
+                    border_color: 0xC08A2E
+                    border_width: 1
+                    radius: 5
+                    pad_all: 0
+                    clickable: false
+                    scrollbar_mode: "OFF"
+                    hidden: true
+                    widgets:
+                      - label:
+                          id: nfc_assign_note_text
+                          width: 100%
+                          text: ""
+                          text_font: roboto_16
+                          text_color: 0xF0B44C
+                          text_align: CENTER
+                          align: CENTER
                 # ---- Done: closes the spool panel; the spool stays in the
                 # inventory (an unlinked tag has Discard, btn_nfc_discard_unlinked) ----
                 - button:
@@ -390,15 +415,12 @@ obj:
               widgets:
                 - label:
                     id: nfc_assign_text
-                    x: 0
-                    y: 0
                     width: 100%
-                    height: 32
                     text: ""
                     text_font: roboto_16
                     text_color: 0x4CAF50
                     text_align: CENTER
-                    align: LEFT_MID
+                    align: CENTER
 
           # ---- Quick Weight popup — sized to content, shown over spool detail ----
           - obj:

@@ -1670,7 +1670,13 @@ script:
             // ---- Auto-assign success banner ----
             if (s.assign_success) {
               std::string msg = std::string("Assigned: ") + s.assign_slot_desc;
+              // Settings not sent: amber, with the reason on a second line.
+              bool warn = !s.assign_warn.empty();
+              if (warn) msg += "\n" + s.assign_warn;
               lv_label_set_text(id(nfc_assign_text), msg.c_str());
+              lv_obj_set_style_text_color(id(nfc_assign_text), lv_color_hex(warn ? 0xF0B44C : 0x4CAF50), LV_PART_MAIN);
+              lv_obj_set_style_bg_color(id(nfc_assign_banner), lv_color_hex(warn ? 0x332610 : 0x1A3520), LV_PART_MAIN);
+              lv_obj_set_style_border_color(id(nfc_assign_banner), lv_color_hex(warn ? 0xC08A2E : 0x4CAF50), LV_PART_MAIN);
               lv_obj_set_hidden(id(nfc_assign_banner), false);
             } else {
               lv_obj_set_hidden(id(nfc_assign_banner), true);
@@ -1716,6 +1722,22 @@ script:
               lv_obj_set_hidden(id(btn_nfc_print), true);
             }
             #endif
+
+            // ---- Pending load note beside Done (bambuddy#3756): teal while a
+            // slot loads, amber when nothing was assigned ----
+            if (!s.assign_note.empty() && fi.spool_id > 0) {
+              bool ld = s.assign_note_loading;
+              if (strcmp(lv_label_get_text(id(nfc_assign_note_text)), s.assign_note.c_str()) != 0)
+                lv_label_set_text(id(nfc_assign_note_text), s.assign_note.c_str());
+              lv_obj_set_style_text_color(id(nfc_assign_note_text), lv_color_hex(ld ? 0x6FE3D6 : 0xF0B44C), LV_PART_MAIN);
+              lv_obj_set_style_bg_color(id(nfc_assign_note), lv_color_hex(ld ? 0x0F2A2C : 0x332610), LV_PART_MAIN);
+              lv_obj_set_style_border_color(id(nfc_assign_note), lv_color_hex(ld ? 0x2B8F86 : 0xC08A2E), LV_PART_MAIN);
+              lv_obj_set_hidden(id(nfc_assign_note), false);
+              lv_obj_set_hidden(id(btn_nfc_weight), true);
+              lv_obj_set_hidden(id(btn_nfc_print), true);
+            } else {
+              lv_obj_set_hidden(id(nfc_assign_note), true);
+            }
 
             // ---- Quick Weight popup live update ----
             if (id(nfc_weight_popup_open) == 1) {

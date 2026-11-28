@@ -454,6 +454,15 @@ struct DisplayState {
   // ~4 s later, which also clears spool_selected).
   bool assign_success{false};
   std::string assign_slot_desc;  // e.g. "AMS-B · Slot 2"
+  // Assigned, but the slot's settings didn't reach the printer: the reason,
+  // shown under "Assigned:" in amber. Empty when they did.
+  std::string assign_warn;
+  // Bambuddy's pending load (bambuddy#3756): a slot loading ("Loading into
+  // AMS-A · Slot 4…", teal) or why nothing was assigned (amber), shown beside
+  // Done. assign_note_short is the Console Lite's shorter text.
+  std::string assign_note;
+  std::string assign_note_short;
+  bool assign_note_loading{false};
 
   // Printer & AMS state
   std::vector<PrinterInfo> printers;
@@ -877,6 +886,7 @@ class BambuddyAPIComponent : public Component {
     display_state_.spool_assign_expiry_ms = 0;
     display_state_.assign_success = false;
     display_state_.assign_slot_desc.clear();
+    clear_assign_note_locked();
     display_state_.propose_archive = false;
     display_state_.unlinked_tag_expiry_ms = 0;
     pending_assign_spool_id_ = 0;
@@ -912,6 +922,10 @@ class BambuddyAPIComponent : public Component {
   void sim_plate_clear();     // printer waits for the build plate to be cleared
   void sim_ams_remove();      // take the first assigned spool out of the AMS
   void sim_tag_write_result(bool success);  // finish the write shown in the modal
+  // A pending-load GET result for the waiting spool (bambuddy#3756): "pending"
+  // with a slot (loading), "assigned", "failed" with a reason, "expired".
+  void sim_pending_load(const char *state, int ams_id = -1, int tray_id = -1, bool configured = true,
+                        bool printer_offline = false, const char *reason = "");
 #endif
 
   // ---- Pending NTAG write (see TagWriteCoordinator, tag_write.h) ----
@@ -1358,6 +1372,43 @@ class BambuddyAPIComponent : public Component {
   bool stream_spool_objects(const std::string &path,
                             const std::function<bool(const std::string &)> &on_object);
 
+  // ---- Pending load (bambuddy#3756) ----
+  // With a Bambuddy that lists "pending_load" under features, the console
+  // doesn't match AMS loads itself: each arming (pending_assign_gen_ bumped)
+  // becomes POST /spoolbuddy/devices/{id}/pending-load, its state is polled,
+  // and clearing the spool sends DELETE. Runs on the HTTP task.
+  void service_pending_load(uint32_t now);
+  void apply_pending_load_result(const std::string &resp, uint32_t gen, uint32_t now);
+ public:
+  // GET pending-load, parsed.
+  struct PendingLoadResult {
+    std::string state;  // pending, assigned, expired, cancelled, failed
+    int ams_id{-1};     // -1 = absent
+    int tray_id{-1};
+    bool configured{true};
+    bool printer_offline{false};
+    std::string reason;
+  };
+  // What a result shows (pending_load.cpp, shared with the simulator). Caller
+  // holds state_mutex_ and has checked the result is for the current arming.
+  // Returns true when the spool was assigned.
+  bool apply_pending_load_locked(const PendingLoadResult &r, uint32_t now);
+ protected:
+  // True when this arming is matched by the console itself: an older Bambuddy,
+  // or the POST failed.
+  bool local_assign_matching() const { return !backend_pending_load_ || pending_load_fallback_; }
+  static bool json_list_has(const std::string &json, const char *key, const char *item);
+  static std::string slot_desc(int ams_id, int tray_id);
+  // Caller holds state_mutex_.
+  void clear_assign_note_locked() {
+    display_state_.assign_warn.clear();
+    display_state_.assign_note.clear();
+    display_state_.assign_note_short.clear();
+    display_state_.assign_note_loading = false;
+    pending_load_loading_ = false;
+    assign_note_clear_ms_ = 0;
+  }
+
   // Assign pending spool to a loaded slot.
   // Internal: POST /api/v1/inventory/assignments {spool_id,...}.
   // Spoolman: POST /api/v1/spoolman/inventory/slot-assignments {spoolman_spool_id,...}.
@@ -1743,6 +1794,21 @@ class BambuddyAPIComponent : public Component {
   // or when the user dismisses the spool.
   int pending_assign_spool_id_{0};
   uint32_t pending_assign_expiry_ms_{0};
+  // Bumped on every arming (scan, ID entry, weigh, AMS removal, link), so the
+  // HTTP task can tell a new pending load from the one it already posted.
+  uint32_t pending_assign_gen_{0};
+  // Bambuddy reports a slot loading: the countdown pauses (guarded by state_mutex_).
+  bool pending_load_loading_{false};
+  // millis() to hide a "not assigned" note; 0 = keep (guarded by state_mutex_).
+  uint32_t assign_note_clear_ms_{0};
+  // HTTP task only: the backend offers pending_load; the arming last posted;
+  // the spool Bambuddy is waiting on (0 = none); this arming is matched
+  // locally because the POST failed; when the state was last polled.
+  bool backend_pending_load_{false};
+  uint32_t pending_load_posted_gen_{0};
+  int pending_load_posted_spool_{0};
+  bool pending_load_fallback_{false};
+  uint32_t last_pending_load_poll_ms_{0};
 
   // TTL for unlinked tags: keeps nfc_state=PRESENT after the tag is removed so
   // the user has time to tap "Add to inventory" or "Assign spool".  0 = idle.

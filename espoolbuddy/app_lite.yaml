@@ -763,12 +763,23 @@ script:
           // ---- Action area (full UI: action row / assign banner) ----
           {
             const auto &fi = s.current_filament;
-            bool banner = s.spool_selected && s.assign_success;
+            // The assign banner also carries Bambuddy's pending-load note
+            // (bambuddy#3756): a slot loading, or why nothing was assigned.
+            bool note = s.spool_selected && !s.assign_success && !s.assign_note_short.empty();
+            bool banner = s.spool_selected && (s.assign_success || note);
             bool qw  = s.spool_selected && !banner && fi.spool_id > 0 && s.scale_ok;
             bool add = !s.spool_selected && unlinked;
             if (banner) {
-              std::string msg = std::string("Assigned: ") + s.assign_slot_desc;
+              std::string msg = note ? s.assign_note_short : std::string("Assigned: ") + s.assign_slot_desc;
+              bool teal = note && s.assign_note_loading;
+              bool amber = note ? !teal : !s.assign_warn.empty();
+              uint32_t fg = teal ? 0x6FE3D6 : amber ? 0xF0B44C : 0x4CAF50;
               lv_label_set_text(id(lite_assign_text), msg.c_str());
+              lv_obj_set_style_text_color(id(lite_assign_text), lv_color_hex(fg), LV_PART_MAIN);
+              lv_obj_set_style_bg_color(id(lite_assign_banner),
+                  lv_color_hex(teal ? 0x0F2A2C : amber ? 0x332610 : 0x1A3520), LV_PART_MAIN);
+              lv_obj_set_style_border_color(id(lite_assign_banner),
+                  lv_color_hex(teal ? 0x2B8F86 : amber ? 0xC08A2E : 0x4CAF50), LV_PART_MAIN);
             }
             if (qw) {
               // Live label (full UI: lbl_nfc_weight_btn)
