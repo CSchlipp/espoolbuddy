@@ -666,6 +666,12 @@ void BambuddyAPIComponent::http_task_loop() {
       }
     }
 
+    // ---- Pending load (bambuddy#3756) ----
+    // Right after the scan that armed it, ahead of the slower polls below: a
+    // spool is often loaded within seconds, and Bambuddy only matches slots
+    // that are empty when the pending load is made.
+    service_pending_load(now);
+
     // ---- Weight report to Bambuddy ----
     // Sends the CURRENT reading (latest ingest_weight()), not one captured per
     // push, at most once per scale_report_interval_ms_ — except that a change
@@ -786,9 +792,11 @@ void BambuddyAPIComponent::http_task_loop() {
       did_work = true;
     }
 
-    service_pending_load(now);
+    service_pending_load(now);  // again, if the polls above took a while
 
-    if (pending_assign_spool_id_ > 0 &&
+    // Not while Bambuddy reports the slot loading: nothing to watch for then,
+    // and every request costs the console a TLS handshake.
+    if (pending_assign_spool_id_ > 0 && !(pending_load_loading_ && !local_assign_matching()) &&
                now - last_ams_fast_poll_ms_ >= 5000) {
       // While an auto-assign is pending, poll AMS every 5 s (instead of waiting
       // the full 30 s interval) so slot-load detection fires quickly within the
@@ -3436,7 +3444,7 @@ void BambuddyAPIComponent::service_pending_load(uint32_t now) {
     return;
   }
 
-  if (pending_load_posted_spool_ == 0 || now - last_pending_load_poll_ms_ < 2000) return;
+  if (pending_load_posted_spool_ == 0 || now - last_pending_load_poll_ms_ < 3000) return;
   last_pending_load_poll_ms_ = now;
   if (http_request(HTTP_METHOD_GET, backend_url_for("/api/v1/spoolbuddy", path), "", resp, 5000, true,
                    false))
