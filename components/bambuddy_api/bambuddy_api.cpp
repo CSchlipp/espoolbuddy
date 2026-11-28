@@ -788,11 +788,12 @@ void BambuddyAPIComponent::http_task_loop() {
 
     service_pending_load(now);
 
-    if (pending_assign_spool_id_ > 0 && local_assign_matching() &&
+    if (pending_assign_spool_id_ > 0 &&
                now - last_ams_fast_poll_ms_ >= 5000) {
       // While an auto-assign is pending, poll AMS every 5 s (instead of waiting
       // the full 30 s interval) so slot-load detection fires quickly within the
-      // 60 s TTL window (~12 opportunities vs 2 at 30 s).
+      // 60 s TTL window (~12 opportunities vs 2 at 30 s), and a spool pulled
+      // after the one held replaces it promptly.
       last_ams_fast_poll_ms_ = now;
       api_get_ams();
       did_work = true;
@@ -3053,20 +3054,27 @@ void BambuddyAPIComponent::api_get_ams() {
   }
   // Auto-load on AMS removal: when a known spool (spool_id > 0) transitions
   // from present → absent, show it in the NFC tab for immediate quick-weigh.
-  // Only triggers when the UI is idle (no spool selected, no tag resolving)
-  // so an in-progress NFC scan is not interrupted.
+  // Triggers when the UI is idle (no spool selected, no tag resolving), so an
+  // in-progress NFC scan is not interrupted, or when the spool shown was
+  // itself pulled from the AMS and is still waiting to be loaded: the spool
+  // held is the one pulled last, the one most likely loaded next. Spools
+  // pulled between the same two polls can't be told apart, so then none is
+  // held and the header asks for a scan.
   if (!prev_ams_units_.empty()) {
     int removed_id = 0;
+    int removed_count = 0;
     FilamentInfo removed_fi{};
     lock_state();
     bool sel      = display_state_.spool_selected;
     bool resolving = display_state_.tag_resolving;
+    bool held_from_ams = sel && last_tag_source_ == TagSource::AMS && pending_assign_spool_id_ > 0 &&
+                         !pending_load_loading_;
     unlock_state();
-    if (!sel && !resolving) {
+    if ((!sel || held_from_ams) && !resolving) {
       for (const auto &punit : prev_ams_units_) {
-        if (punit.is_vt || removed_id != 0) continue;
+        if (punit.is_vt) continue;
         for (const auto &ptray : punit.trays) {
-          if (!ptray.present || ptray.spool_id == 0 || removed_id != 0) continue;
+          if (!ptray.present || ptray.spool_id == 0) continue;
           bool now_gone = true;
           for (const auto &unit : units) {
             if (unit.id != punit.id) continue;
@@ -3075,7 +3083,7 @@ void BambuddyAPIComponent::api_get_ams() {
             }
             break;
           }
-          if (now_gone) {
+          if (now_gone && ++removed_count == 1) {
             removed_id               = ptray.spool_id;
             removed_fi.spool_id      = ptray.spool_id;
             removed_fi.material_type = ptray.material_type;
@@ -3090,7 +3098,18 @@ void BambuddyAPIComponent::api_get_ams() {
         }
       }
     }
-    if (removed_id > 0) {
+    if (removed_count > 1) {
+      ESP_LOGI(TAG, "%d spools removed from AMS at once — holding none", removed_count);
+      if (held_from_ams) dismiss_spool();
+      lock_state();
+      if (held_from_ams) {
+        // No tag left the reader, so nothing else clears it (as on a timeout).
+        display_state_.nfc_state = NFCTagState::ABSENT;
+        display_state_.last_tag_uid.clear();
+      }
+      display_state_.status_message = std::to_string(removed_count) + " spools pulled: scan the one to load";
+      unlock_state();
+    } else if (removed_id > 0) {
       ESP_LOGI(TAG, "Spool %d removed from AMS — auto-loading for quick weight", removed_id);
       // Build toast description before activate_spool() takes the lock.
       std::string desc;
