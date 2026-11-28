@@ -50,6 +50,10 @@ through every screen.
   exactly like the tag being scanned again (same chime, same jump to the NFC
   tab). You can immediately load it into the same or a different slot and
   that slot gets assigned/configured automatically, same as a fresh scan.
+  When you pull several spools, the console holds the one pulled last; it
+  checks every 5 s while it holds one. Spools pulled within the same few
+  seconds can't be told apart, so then it holds none and the header asks you
+  to scan the one you load.
 
   <img src="images/ui/full/ams-removed.png" alt="Spool view of a Bambu Lab PLA Matte Charcoal spool #42 just taken out of the AMS, with a 60s countdown" width="360">
 
