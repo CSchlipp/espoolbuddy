@@ -19,6 +19,74 @@ sensor:
     id: uptime_sensor
     type: timestamp
 
+  # Memory, every minute. Internal RAM is the ESP32-S3's own SRAM: what's
+  # free, the largest single block, and the lowest free has been since boot.
+  # Network requests need it (an HTTPS connection takes a few tens of KB,
+  # partly in one block), so a small block or a falling minimum shows a
+  # device running short before a request fails or it restarts. PSRAM holds
+  # the display buffers, LVGL's objects, BLE and large network buffers; the
+  # scale has none and reports 0. Nothing to report in the desktop simulator.
+  - platform: template
+    name: "Free memory"
+    id: health_free_internal
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      #ifdef USE_ESP32
+      return heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+      #else
+      return {};
+      #endif
+  - platform: template
+    name: "Largest free block"
+    id: health_largest_block
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      #ifdef USE_ESP32
+      const size_t block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+      // Also in the device log, so a log taken without Home Assistant shows it.
+      if (block < 16 * 1024)
+        ESP_LOGW("health", "Low internal RAM: %u bytes free, largest block %u, lowest since boot %u",
+                 (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned) block,
+                 (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+      return block;
+      #else
+      return {};
+      #endif
+  - platform: template
+    name: "Lowest free memory"
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      #ifdef USE_ESP32
+      return heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+      #else
+      return {};
+      #endif
+  - platform: template
+    name: "Free PSRAM"
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      #ifdef USE_ESP32
+      return heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+      #else
+      return {};
+      #endif
+
 # Why the device last restarted (power-on, software, panic, brownout,
 # watchdog, ...). The debug component publishes it once at boot.
 debug:
