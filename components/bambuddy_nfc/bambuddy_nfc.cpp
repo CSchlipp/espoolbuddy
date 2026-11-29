@@ -955,7 +955,6 @@ void BambuddyNFCComponent::poll_task_trampoline(void *arg) {
 }
 
 void BambuddyNFCComponent::poll_task_loop() {
-  uint32_t last_stack_diag_ms = 0;
   for (;;) {
     // Scanning disabled (console asleep with "NFC in sleep: Off"): leave the RF
     // field off entirely and idle until scanning is re-enabled on wake.
@@ -991,15 +990,6 @@ void BambuddyNFCComponent::poll_task_loop() {
     }
     poll_once();
     log_stats_if_due();
-    // Stack-headroom diagnostic (every 5 min): high-water mark is the minimum
-    // free stack ever seen, in StackType_t words.  If this trends toward zero
-    // the task is the prime suspect for wild-PC / int-WDT crashes on core 1.
-    uint32_t now_ms = millis();
-    if (now_ms - last_stack_diag_ms >= 300000UL) {
-      last_stack_diag_ms = now_ms;
-      ESP_LOGD(NFC_TAG, "NFC task stack high-water: %u bytes free",
-               (unsigned) (uxTaskGetStackHighWaterMark(nullptr) * sizeof(StackType_t)));
-    }
     // In IRQ mode the PN532 holds IRQ LOW until we read the response, then
     // de-asserts it.  A 10ms guard prevents hammering the bus if the PN532
     // re-asserts IRQ immediately (e.g. tag still present).

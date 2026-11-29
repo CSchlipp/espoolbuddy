@@ -87,6 +87,35 @@ sensor:
       return {};
       #endif
 
+  # Stack headroom: the least free stack, in bytes, among the tasks whose
+  # stacks this firmware sizes (loopTask, the HTTP and push tasks, the NFC
+  # poller). The loop stack has overflowed before, from deep LVGL nesting;
+  # a value falling towards zero names the next one. "Dump memory" and the
+  # "Memory logging" switch log every task's.
+  - platform: template
+    name: "Lowest stack headroom"
+    unit_of_measurement: B
+    accuracy_decimals: 0
+    state_class: measurement
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      #ifdef USE_ESP32
+      return esphome::bambuddy_api::memdiag::lowest_stack();
+      #else
+      return {};
+      #endif
+  # Allocations that failed since boot. Any at all means memory ran out
+  # somewhere; "Last allocation failure" says how much, of what and where.
+  - platform: template
+    name: "Allocation failures"
+    accuracy_decimals: 0
+    state_class: total_increasing
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      return esphome::bambuddy_api::memdiag::failure_count();
+
 # Why the device last restarted (power-on, software, panic, brownout,
 # watchdog, ...). The debug component publishes it once at boot.
 debug:
@@ -96,3 +125,38 @@ text_sensor:
   - platform: debug
     reset_reason:
       name: "Reset reason"
+  - platform: template
+    name: "Last allocation failure"
+    entity_category: diagnostic
+    update_interval: 60s
+    lambda: |-
+      return esphome::bambuddy_api::memdiag::last_failure();
+
+# Memory logging, off unless you're chasing a problem. On: a full dump (heap
+# by memory type, every task's free stack) after a failed allocation, at most
+# once a minute, and the stack headroom every 5 minutes. Off: nothing but
+# warnings. A failure that led to a restart is logged once a minute after the
+# next boot either way, and shown in Last allocation failure. Keeps its setting across restarts, so it catches boot problems.
+switch:
+  - platform: template
+    name: "Memory logging"
+    id: memory_logging
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    entity_category: config
+    icon: mdi:memory
+
+button:
+  - platform: template
+    name: "Dump memory"
+    entity_category: diagnostic
+    icon: mdi:memory
+    on_press:
+      - lambda: esphome::bambuddy_api::memdiag::dump("button");
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          esphome::bambuddy_api::memdiag::set_logging(id(memory_logging).state);
+          esphome::bambuddy_api::memdiag::service(millis());
