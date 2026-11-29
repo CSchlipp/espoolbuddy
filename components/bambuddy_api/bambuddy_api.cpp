@@ -1,4 +1,5 @@
 #include "bambuddy_api.h"
+#include "memory_diag.h"
 
 // Real ESP-IDF implementation. The ESPHome host platform build compiles
 // host/bambuddy_api_mock.cpp (a mock with demo data) instead.
@@ -168,6 +169,7 @@ static bool read_req_body(httpd_req_t *req, std::string &out) {
 
 void BambuddyAPIComponent::setup() {
   start_ms_ = millis();
+  memdiag::install();  // first, so it sees every failed allocation after it
   tag_write_.set_scale(satellite());
 
   // ESPHome builds with SPIRAM_USE_CAPS_ALLOC, so plain malloc() and new never
@@ -342,7 +344,6 @@ void BambuddyAPIComponent::http_task_loop() {
   if (!satellite()) {
     esp_task_wdt_add(NULL);  // NULL = current task
   }
-  uint32_t last_stack_diag_ms = 0;
   for (;;) {
     uint32_t now = millis();
 
@@ -354,18 +355,6 @@ void BambuddyAPIComponent::http_task_loop() {
     // choices can't starve it. (esp_task_wdt_reset only valid for a subscribed
     // task, so guard on the same condition as the esp_task_wdt_add above.)
     if (!satellite()) esp_task_wdt_reset();
-
-    // Core-1 health diagnostic (every 5 min): stack high-water mark of this
-    // task plus minimum-ever free internal heap.  Creeping stack exhaustion
-    // or heap pressure on core 1 manifests as wild-PC / int-WDT crashes with
-    // useless idle-task backtraces — this log makes the trend visible first.
-    if (now - last_stack_diag_ms >= 300000UL) {
-      last_stack_diag_ms = now;
-      ESP_LOGD(TAG, "%s task stack high-water: %u bytes free, min free internal heap: %u bytes",
-               satellite() ? "scale_push" : "bambuddy_http",
-               (unsigned) (uxTaskGetStackHighWaterMark(nullptr) * sizeof(StackType_t)),
-               (unsigned) heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
-    }
 
     // Wait for a valid IP before any network I/O.
     if (!is_network_ready()) {

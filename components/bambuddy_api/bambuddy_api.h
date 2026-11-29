@@ -8,6 +8,7 @@
 #include <memory>
 #include "esphome/core/component.h"
 #include "tag_write.h"
+#include "memory_diag.h"
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/defines.h"
