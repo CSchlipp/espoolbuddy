@@ -56,7 +56,7 @@ esp32:
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
       CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
       CONFIG_PM_ENABLE: "y"
-      CONFIG_FREERTOS_USE_TICKLESS_IDLE: "1"
+      CONFIG_FREERTOS_USE_TICKLESS_IDLE: "y"
       CONFIG_COMPILER_OPTIMIZATION_PERF: "y"
       # Network memory in PSRAM, so internal RAM keeps the large blocks a TLS
       # handshake needs. mbedTLS allocates with malloc(), whose larger blocks

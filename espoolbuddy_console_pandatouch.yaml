@@ -55,7 +55,7 @@ esp32:
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
       CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
       CONFIG_PM_ENABLE: "y"
-      CONFIG_FREERTOS_USE_TICKLESS_IDLE: "1"
+      CONFIG_FREERTOS_USE_TICKLESS_IDLE: "y"
       # Run code and read-only data from PSRAM instead of flash. Flash writes
       # (OTA, NVS/preferences saves) disable the flash cache; with these the
       # RGB panel driver keeps running meanwhile, so the panel doesn't lose sync.
