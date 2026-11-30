@@ -816,7 +816,7 @@ script:
             // their own lines here, as one line doesn't fit the narrow tile)
             if (has_sel) {
               lv_label_set_text(id(lite_printer_name), s.printers[sel].name.c_str());
-              char nb[16] = "";
+              char nb[26] = "";  // any two ints
               if (np > 1) snprintf(nb, sizeof(nb), "%d / %d", sel + 1, np);
               lv_label_set_text(id(lite_printer_sub), nb);
               lv_obj_set_style_text_color(id(lite_printer_icon),

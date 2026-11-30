@@ -1024,7 +1024,7 @@ script:
     then:
       - lambda: |-
           const int v = id(keypad_value);
-          char b[8] = "";
+          char b[12] = "";  // any int
           if (v > 0) snprintf(b, sizeof(b), "%d", v);
           lv_label_set_text(id(keypad_number), b);
           // Enter works for a weight at once; for a spool ID only once the
