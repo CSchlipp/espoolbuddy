@@ -297,7 +297,7 @@ obj:
                               lv_label_set_text(id(nfc_wp_weight), "---");
                               lv_label_set_text(id(nfc_wp_stable), "");
                             }
-                            lv_obj_clear_flag(id(nfc_weight_popup), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_weight_popup), false);
                     widgets:
                       - label:
                           id: lbl_nfc_weight_btn
@@ -352,11 +352,11 @@ obj:
                         # LVGL draws in the very next frame. dismiss_spool()
                         # itself only resets state (no network), so it's instant.
                         - lambda: |-
-                            lv_obj_add_flag(id(nfc_spool_box), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_spool_box), true);
                             id(tag_menu_close).execute();
-                            lv_obj_add_flag(id(nfc_archive_proposal_popup), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
                             lv_label_set_text(id(nfc_waiting_text), "Place spool tag on reader");
-                            lv_obj_clear_flag(id(nfc_waiting), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_waiting), false);
                             bambuddy->dismiss_spool();
                         # Then the full refresh (incl. hop back to the previous
                         # tab) on the next main-loop pass — after the click
@@ -494,7 +494,7 @@ obj:
                                     bambuddy->record_scale_weight(spool_id, w);
                                   }
                                   id(nfc_weight_popup_open) = 0;
-                                  lv_obj_add_flag(id(nfc_weight_popup), LV_OBJ_FLAG_HIDDEN);
+                                  lv_obj_set_hidden(id(nfc_weight_popup), true);
                           widgets:
                             - label: {text: "Update", text_font: roboto_16, text_color: 0x4CAF50, align: CENTER}
                       - button:
@@ -510,7 +510,7 @@ obj:
                             then:
                               - lambda: |-
                                   id(nfc_weight_popup_open) = 0;
-                                  lv_obj_add_flag(id(nfc_weight_popup), LV_OBJ_FLAG_HIDDEN);
+                                  lv_obj_set_hidden(id(nfc_weight_popup), true);
                           widgets:
                             - label: {text: "Cancel", text_font: roboto_16, text_color: 0xBBBBCC, align: CENTER}
 
@@ -592,7 +592,7 @@ obj:
                               - lambda: |-
                                   auto s = bambuddy->snapshot();
                                   int sid = s.current_filament.spool_id;
-                                  lv_obj_add_flag(id(nfc_archive_proposal_popup), LV_OBJ_FLAG_HIDDEN);
+                                  lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
                                   if (sid > 0) bambuddy->archive_spool(sid);
                           widgets:
                             - label: {text: "Archive", text_font: roboto_16, text_color: 0x4CAF50, align: CENTER}
@@ -607,7 +607,7 @@ obj:
                           on_click:
                             then:
                               - lambda: |-
-                                  lv_obj_add_flag(id(nfc_archive_proposal_popup), LV_OBJ_FLAG_HIDDEN);
+                                  lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
                                   bambuddy->dismiss_archive_proposal();
                           widgets:
                             - label: {text: "Keep", text_font: roboto_16, text_color: 0xBBBBCC, align: CENTER}
@@ -746,11 +746,11 @@ obj:
                             lv_obj_t *pbtns[9] = {id(picker_btn_0), id(picker_btn_1), id(picker_btn_2),
                                                   id(picker_btn_3), id(picker_btn_4), id(picker_btn_5),
                                                   id(picker_btn_6), id(picker_btn_7), id(picker_btn_8)};
-                            for (auto *b : pbtns) lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+                            for (auto *b : pbtns) lv_obj_set_hidden(b, true);
                             lv_label_set_text(id(nfc_picker_loading), "Loading...");
-                            lv_obj_clear_flag(id(nfc_picker_loading), LV_OBJ_FLAG_HIDDEN);
-                            lv_obj_add_flag(id(nfc_unlinked_panel), LV_OBJ_FLAG_HIDDEN);
-                            lv_obj_clear_flag(id(nfc_picker_panel), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_picker_loading), false);
+                            lv_obj_set_hidden(id(nfc_unlinked_panel), true);
+                            lv_obj_set_hidden(id(nfc_picker_panel), false);
                     widgets:
                       - label: {text: "Assign Spool", text_font: roboto_12, text_color: 0x4CAF50, align: CENTER}
                 - button:
@@ -766,8 +766,8 @@ obj:
                       then:
                         - lambda: |-
                             id(nfc_unlinked_dismissed) = 1;
-                            lv_obj_add_flag(id(nfc_unlinked_panel), LV_OBJ_FLAG_HIDDEN);
-                            lv_obj_clear_flag(id(nfc_waiting), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_unlinked_panel), true);
+                            lv_obj_set_hidden(id(nfc_waiting), false);
                     widgets:
                       - label: {text: "Discard", text_font: roboto_16, text_color: 0xE0708C, align: CENTER}
 
@@ -821,8 +821,8 @@ obj:
                     on_click:
                       then:
                         - lambda: |-
-                            lv_obj_add_flag(id(nfc_picker_panel), LV_OBJ_FLAG_HIDDEN);
-                            lv_obj_clear_flag(id(nfc_unlinked_panel), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_set_hidden(id(nfc_picker_panel), true);
+                            lv_obj_set_hidden(id(nfc_unlinked_panel), false);
                     widgets:
                       - label: {text: "Cancel", text_font: roboto_12, text_color: 0xFF8888, align: CENTER}
           - obj:
@@ -903,7 +903,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -926,7 +926,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -942,7 +942,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_0
@@ -954,7 +954,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_0
                                                   align: CENTER
@@ -972,7 +972,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -987,7 +987,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1004,7 +1004,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_0
                                                   width: 92
@@ -1016,7 +1016,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_0
                                                   width: 92
@@ -1028,7 +1028,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_0));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_1
                                 flex_grow: 1
@@ -1045,7 +1045,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1068,7 +1068,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1084,7 +1084,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_1
@@ -1096,7 +1096,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_1
                                                   align: CENTER
@@ -1114,7 +1114,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1129,7 +1129,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1146,7 +1146,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_1
                                                   width: 92
@@ -1158,7 +1158,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_1
                                                   width: 92
@@ -1170,7 +1170,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_1));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_2
                                 flex_grow: 1
@@ -1187,7 +1187,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1210,7 +1210,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1226,7 +1226,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_2
@@ -1238,7 +1238,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_2
                                                   align: CENTER
@@ -1256,7 +1256,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1271,7 +1271,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1288,7 +1288,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_2
                                                   width: 92
@@ -1300,7 +1300,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_2
                                                   width: 92
@@ -1312,7 +1312,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_2));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                       - obj:
                           id: nfc_picker_row1
                           width: 100%
@@ -1343,7 +1343,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1366,7 +1366,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1382,7 +1382,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_3
@@ -1394,7 +1394,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_3
                                                   align: CENTER
@@ -1412,7 +1412,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1427,7 +1427,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1444,7 +1444,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_3
                                                   width: 92
@@ -1456,7 +1456,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_3
                                                   width: 92
@@ -1468,7 +1468,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_3));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_4
                                 flex_grow: 1
@@ -1485,7 +1485,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1508,7 +1508,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1524,7 +1524,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_4
@@ -1536,7 +1536,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_4
                                                   align: CENTER
@@ -1554,7 +1554,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1569,7 +1569,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1586,7 +1586,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_4
                                                   width: 92
@@ -1598,7 +1598,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_4
                                                   width: 92
@@ -1610,7 +1610,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_4));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_5
                                 flex_grow: 1
@@ -1627,7 +1627,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1650,7 +1650,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1666,7 +1666,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_5
@@ -1678,7 +1678,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_5
                                                   align: CENTER
@@ -1696,7 +1696,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1711,7 +1711,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1728,7 +1728,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_5
                                                   width: 92
@@ -1740,7 +1740,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_5
                                                   width: 92
@@ -1752,7 +1752,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_5));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                       - obj:
                           id: nfc_picker_row2
                           width: 100%
@@ -1783,7 +1783,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1806,7 +1806,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1822,7 +1822,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_6
@@ -1834,7 +1834,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_6
                                                   align: CENTER
@@ -1852,7 +1852,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -1867,7 +1867,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -1884,7 +1884,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_6
                                                   width: 92
@@ -1896,7 +1896,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_6
                                                   width: 92
@@ -1908,7 +1908,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_6));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_7
                                 flex_grow: 1
@@ -1925,7 +1925,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -1948,7 +1948,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -1964,7 +1964,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_7
@@ -1976,7 +1976,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_7
                                                   align: CENTER
@@ -1994,7 +1994,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -2009,7 +2009,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -2026,7 +2026,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_7
                                                   width: 92
@@ -2038,7 +2038,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_7
                                                   width: 92
@@ -2050,7 +2050,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_7));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                             - button:
                                 id: picker_btn_8
                                 flex_grow: 1
@@ -2067,7 +2067,7 @@ obj:
                                   then:
                                     - lambda: |-
                                         intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                        if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                 widgets:
                                   # Fixed-size (130px) content block, centred in the button
                                   # via plain align. on_click is duplicated on every layer
@@ -2090,7 +2090,7 @@ obj:
                                         then:
                                           - lambda: |-
                                               intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                              if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                       widgets:
                                         - obj:
                                             width: 32
@@ -2106,7 +2106,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             widgets:
                                               - image:
                                                   id: picker_fill_8
@@ -2118,7 +2118,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - obj:
                                                   id: picker_hub_8
                                                   align: CENTER
@@ -2136,7 +2136,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                         - obj:
                                             width: 92
                                             height: SIZE_CONTENT
@@ -2151,7 +2151,7 @@ obj:
                                               then:
                                                 - lambda: |-
                                                     intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                    if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                             layout:
                                               type: flex
                                               flex_flow: column
@@ -2168,7 +2168,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_brand_8
                                                   width: 92
@@ -2180,7 +2180,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
                                               - label:
                                                   id: picker_id_8
                                                   width: 92
@@ -2192,7 +2192,7 @@ obj:
                                                     then:
                                                       - lambda: |-
                                                           intptr_t d=(intptr_t)lv_obj_get_user_data(id(picker_btn_8));
-                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_add_flag(id(nfc_picker_panel),LV_OBJ_FLAG_HIDDEN);}
+                                                          if(d>0){bambuddy->link_tag_to_spool((int)d);lv_obj_set_hidden(id(nfc_picker_panel), true);}
           # ---- Spool ID entry: opens the spool-ID keypad (lvgl.yaml) ----
           - button:
               id: btn_picker_enter_id

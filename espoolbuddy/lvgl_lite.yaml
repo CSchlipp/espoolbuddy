@@ -151,7 +151,7 @@ lvgl:
           id: display_backlight
           brightness: 20%
           transition_length: 2s
-      - lambda: "lv_obj_clear_flag(id(lite_wake_guard), LV_OBJ_FLAG_HIDDEN);"
+      - lambda: "lv_obj_set_hidden(id(lite_wake_guard), false);"
 
   pages:
     - id: lite_page
@@ -172,12 +172,12 @@ lvgl:
               then:
                 - lambda: |-
                     if (lv_indev_t *indev = lv_indev_active()) lv_indev_wait_release(indev);
-                    lv_obj_clear_flag(id(lite_settings), LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(id(lite_settings), false);
             on_swipe_up:
               then:
                 - lambda: |-
                     if (lv_indev_t *indev = lv_indev_active()) lv_indev_wait_release(indev);
-                    lv_obj_add_flag(id(lite_settings), LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(id(lite_settings), true);
             widgets:
               # ================================================================
               # Main column
@@ -248,7 +248,7 @@ lvgl:
                               styles: sty_lite_flat
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_clear_flag(id(lite_settings), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(lite_settings), false);'
                               widgets:
                                 - label:
                                     align: CENTER
@@ -713,7 +713,7 @@ lvgl:
                               styles: sty_lite_flat
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_add_flag(id(lite_settings), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(lite_settings), true);'
                               widgets:
                                 - label:
                                     align: CENTER
@@ -1094,7 +1094,7 @@ lvgl:
                   scrollbar_mode: "OFF"
                   on_click:
                     then:
-                      - lambda: 'lv_obj_add_flag(id(lite_actions), LV_OBJ_FLAG_HIDDEN);'
+                      - lambda: 'lv_obj_set_hidden(id(lite_actions), true);'
                   widgets:
                     - obj:
                         align: BOTTOM_MID
@@ -1187,7 +1187,7 @@ lvgl:
                               shadow_width: 0
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_add_flag(id(lite_actions), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(lite_actions), true);'
                               widgets:
                                 - label: {align: CENTER, text: "Cancel", text_font: lite_16, text_color: 0xDDDDEE}
 
@@ -1270,7 +1270,7 @@ lvgl:
                                       then:
                                         - lambda: |-
                                             id(lite_wp_open) = 0;
-                                            lv_obj_add_flag(id(lite_weight_popup), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_weight_popup), true);
                                     widgets:
                                       - label: {align: CENTER, text: "Cancel", text_font: lite_16, text_color: 0xD2D2E0}
 
@@ -1337,7 +1337,7 @@ lvgl:
                                     on_click:
                                       then:
                                         - lambda: |-
-                                            lv_obj_add_flag(id(lite_archive), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_archive), true);
                                             int sid = bambuddy->snapshot().current_filament.spool_id;
                                             if (sid > 0) bambuddy->archive_spool(sid);
                                     widgets:
@@ -1354,7 +1354,7 @@ lvgl:
                                     on_click:
                                       then:
                                         - lambda: |-
-                                            lv_obj_add_flag(id(lite_archive), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_archive), true);
                                             bambuddy->dismiss_archive_proposal();
                                     widgets:
                                       - label: {align: CENTER, text: "Keep", text_font: lite_16, text_color: 0xD2D2E0}
@@ -1415,7 +1415,7 @@ lvgl:
                                       then:
                                         - lambda: |-
                                             id(lite_confirm_action) = 0;
-                                            lv_obj_add_flag(id(lite_confirm), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_confirm), true);
                                     widgets:
                                       - label: {align: CENTER, text: "Cancel", text_font: lite_16, text_color: 0xDDDDEE}
                                 - button:
@@ -1591,7 +1591,7 @@ lvgl:
                                     shadow_width: 0
                                     on_click:
                                       then:
-                                        - lambda: 'lv_obj_add_flag(id(lite_cal), LV_OBJ_FLAG_HIDDEN);'
+                                        - lambda: 'lv_obj_set_hidden(id(lite_cal), true);'
                                     widgets:
                                       - label: {align: CENTER, text: "Cancel", text_font: lite_16, text_color: 0xFF8888}
                                 - button:
@@ -1606,7 +1606,7 @@ lvgl:
                                     on_click:
                                       then:
                                         - lambda: |-
-                                            lv_obj_add_flag(id(lite_cal), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_cal), true);
                                             bambuddy->request_calibration(id(cal_ref_weight));
                                     widgets:
                                       - label: {align: CENTER, text: "Calibrate", text_font: lite_16, text_color: 0x4ECDC4}
@@ -1674,7 +1674,7 @@ lvgl:
                                         - lambda: |-
                                             id(plate_clear_popup_open) = 0;
                                             id(plate_clear_dismissed) = 1;
-                                            lv_obj_add_flag(id(lite_plate), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_plate), true);
                                             bambuddy->dismiss_plate_clear_popup();
                                     widgets:
                                       - label: {align: CENTER, text: "Discard", text_font: lite_16, text_color: 0xE8F5E9}
@@ -1691,7 +1691,7 @@ lvgl:
                                       then:
                                         - lambda: |-
                                             id(plate_clear_popup_open) = 0;
-                                            lv_obj_add_flag(id(lite_plate), LV_OBJ_FLAG_HIDDEN);
+                                            lv_obj_set_hidden(id(lite_plate), true);
                                             bambuddy->confirm_plate_cleared();
                                     widgets:
                                       - label: {align: CENTER, text: "Confirm", text_font: lite_16, text_color: 0x1B5E20}
@@ -1714,7 +1714,7 @@ lvgl:
                   on_click:
                     then:
                       - lambda: |-
-                          lv_obj_add_flag(id(lite_wake_guard), LV_OBJ_FLAG_HIDDEN);
+                          lv_obj_set_hidden(id(lite_wake_guard), true);
                           // Waking from Dim (not sleep): restore brightness. Sleep
                           // wake is handled by lite_refresh.
                           if (!id(lite_is_sleeping)) {

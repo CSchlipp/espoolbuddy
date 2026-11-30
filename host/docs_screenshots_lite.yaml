@@ -206,7 +206,7 @@ esphome:
         - lambda: 'lv_obj_send_event(id(lite_plate_confirm), LV_EVENT_CLICKED, nullptr);'
 
         # ==== Settings ====
-        - lambda: 'lv_obj_clear_flag(id(lite_settings), LV_OBJ_FLAG_HIDDEN);'
+        - lambda: 'lv_obj_set_hidden(id(lite_settings), false);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: settings}
         - lambda: 'lv_obj_scroll_to_y(id(lite_settings_body), 1000, LV_ANIM_OFF);'
