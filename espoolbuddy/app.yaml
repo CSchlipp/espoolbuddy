@@ -55,13 +55,13 @@ esphome:
           snprintf(buf, sizeof(buf), "%.1f g", w);
           lv_label_set_text(id(lbl_weight), buf);
           lv_label_set_text(id(lbl_weight_stable), stable ? "Stable" : "Settling");
-          lv_obj_clear_flag(id(btn_tare),      LV_OBJ_FLAG_HIDDEN);
-          lv_obj_clear_flag(id(btn_calibrate), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(btn_tare), false);
+          lv_obj_set_hidden(id(btn_calibrate), false);
         } else {
           lv_label_set_text(id(lbl_weight), "");
           lv_label_set_text(id(lbl_weight_stable), "No scale connected");
-          lv_obj_add_flag(id(btn_tare),      LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(btn_calibrate), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(btn_tare), true);
+          lv_obj_set_hidden(id(btn_calibrate), true);
         }
 
         // Rising-edge chime, unchanged from the old interval block. Edge-detected
@@ -244,11 +244,11 @@ script:
           bool show_msg = !status.empty() && (millis() - status_since) <= 6000;
           if (show_msg) {
             lv_label_set_text(id(lbl_status), status.c_str());
-            lv_obj_clear_flag(id(lbl_status), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(lbl_clock), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(lbl_status), false);
+            lv_obj_set_hidden(id(lbl_clock), true);
           } else {
-            lv_obj_add_flag(id(lbl_status), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(lbl_clock), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(lbl_status), true);
+            lv_obj_set_hidden(id(lbl_clock), false);
           }
 
   - id: apply_tab
@@ -263,8 +263,8 @@ script:
           lv_obj_t *tic[4] = {id(tic_ams), id(tic_nfc),
                               id(tic_scale), id(tic_cfg)};
           for (int i = 0; i < 4; i++) {
-            if (i == t) lv_obj_clear_flag(content[i], LV_OBJ_FLAG_HIDDEN);
-            else        lv_obj_add_flag(content[i], LV_OBJ_FLAG_HIDDEN);
+            if (i == t) lv_obj_set_hidden(content[i], false);
+            else        lv_obj_set_hidden(content[i], true);
             lv_color_t c = (i == t) ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8585B8);
             if (i == 0)  // AMS tab is an image — recolour instead of text colour
               lv_obj_set_style_img_recolor(tic[i], c, LV_PART_MAIN);
@@ -272,12 +272,12 @@ script:
               lv_obj_set_style_text_color(tic[i], c, LV_PART_MAIN);
           }
           // Always close modals when switching tabs
-          lv_obj_add_flag(id(ams_modal_card), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(location_link_modal), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(plug_list_modal), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(ams_modal_card), true);
+          lv_obj_set_hidden(id(printer_modal), true);
+          lv_obj_set_hidden(id(confirm_modal), true);
+          lv_obj_set_hidden(id(keypad_modal), true);
+          lv_obj_set_hidden(id(location_link_modal), true);
+          lv_obj_set_hidden(id(plug_list_modal), true);
           bambuddy->cancel_link_location_tag();
           id(qs_close).execute();
           id(confirm_action) = 0;
@@ -296,10 +296,10 @@ script:
           id(update_ams_rows_btn).execute();
           id(update_clearloc_btn).execute();
           // Close the Settings subpages when switching away from settings
-          lv_obj_add_flag(id(content_sleep), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(content_system), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(content_features), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(content_storage), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(content_sleep), true);
+          lv_obj_set_hidden(id(content_system), true);
+          lv_obj_set_hidden(id(content_features), true);
+          lv_obj_set_hidden(id(content_storage), true);
 
   # Quick Settings drawer. Its position is translate_y: 0 fully open, -qs_height
   # fully hidden, animated between the two by the scripts below.
@@ -313,7 +313,7 @@ script:
   - id: qs_open
     then:
       - lambda: |-
-          if (!lv_obj_has_flag(id(quick_settings), LV_OBJ_FLAG_HIDDEN)) return;
+          if (!lv_obj_is_hidden(id(quick_settings))) return;
           // Anything already claiming the screen wins: a swipe over an open
           // dialog must not pull the drawer over it, and the wake guard has to
           // absorb the wake touch before gestures do anything. Keep in step
@@ -324,14 +324,14 @@ script:
                                   id(wake_guard), id(nfc_weight_popup),
                                   id(nfc_archive_proposal_popup), id(nfc_picker_panel)};
           for (auto *b : blockers)
-            if (!lv_obj_has_flag(b, LV_OBJ_FLAG_HIDDEN)) return;
+            if (!lv_obj_is_hidden(b)) return;
 
           // Park it off screen before revealing, so measuring the height can't
           // flash the drawer at its open position for a frame. The height is
           // SIZE_CONTENT, so it is measured rather than assumed.
           lv_obj_set_style_translate_y(id(quick_settings), -400, LV_PART_MAIN);
-          lv_obj_clear_flag(id(qs_scrim), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_clear_flag(id(quick_settings), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(qs_scrim), false);
+          lv_obj_set_hidden(id(quick_settings), false);
           lv_obj_update_layout(id(quick_settings));
           int h = lv_obj_get_height(id(quick_settings));
           if (h > 0) id(qs_height) = h;
@@ -362,7 +362,7 @@ script:
   - id: qs_dismiss
     then:
       - lambda: |-
-          if (lv_obj_has_flag(id(quick_settings), LV_OBJ_FLAG_HIDDEN)) return;
+          if (lv_obj_is_hidden(id(quick_settings))) return;
           int cur = lv_obj_get_style_translate_y(id(quick_settings), LV_PART_MAIN);
           int target = -id(qs_height);
           // Closing runs a little quicker than opening, same tuning as qs_open.
@@ -382,8 +382,8 @@ script:
           // Only a run to completion hides the drawer. lv_anim_delete, which is
           // how a re-open or qs_close cancels this, does not call it.
           lv_anim_set_completed_cb(&a, [](lv_anim_t *anim) {
-            lv_obj_add_flag(id(quick_settings), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(qs_scrim), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(quick_settings), true);
+            lv_obj_set_hidden(id(qs_scrim), true);
           });
           lv_anim_start(&a);
 
@@ -391,8 +391,8 @@ script:
     then:
       - lambda: |-
           lv_anim_delete(id(quick_settings), nullptr);
-          lv_obj_add_flag(id(quick_settings), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(qs_scrim), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(quick_settings), true);
+          lv_obj_set_hidden(id(qs_scrim), true);
 
   # AMS page change from a horizontal swipe (root obj triggers in lvgl.yaml).
   # Mirrors the prev/next buttons rather than reimplementing pagination: it only
@@ -417,9 +417,9 @@ script:
                                   id(location_link_modal), id(plug_list_modal),
                                   id(plate_clear_popup), id(tag_write_modal), id(wake_guard)};
           for (auto *b : blockers)
-            if (!lv_obj_has_flag(b, LV_OBJ_FLAG_HIDDEN)) return;
+            if (!lv_obj_is_hidden(b)) return;
           lv_obj_t *btn = delta > 0 ? id(ams_pg_next) : id(ams_pg_prev);
-          if (lv_obj_has_flag(btn, LV_OBJ_FLAG_HIDDEN)) return;
+          if (lv_obj_is_hidden(btn)) return;
           if (lv_obj_has_state(btn, LV_STATE_DISABLED)) return;
           int p = id(ams_page) + delta;
           if (p < 0) return;
@@ -530,7 +530,7 @@ script:
             lv_obj_set_style_pad_left(row, 12, 0);
             lv_obj_set_style_pad_right(row, 8, 0);
             lv_obj_set_style_pad_column(row, 8, 0);
-            lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_scrollable(row, false);
 
             // Name + spool count, stacked, sharing the remaining width.
             lv_obj_t *info = lv_obj_create(row);
@@ -541,7 +541,7 @@ script:
             lv_obj_set_height(info, LV_SIZE_CONTENT);
             lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_style_pad_row(info, 1, 0);
-            lv_obj_clear_flag(info, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_scrollable(info, false);
             lv_obj_t *name_lbl = lv_label_create(info);
             lv_label_set_text(name_lbl, loc.name.c_str());
             lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xDDDDEE), 0);
@@ -559,7 +559,7 @@ script:
               lv_obj_set_height(badge, 22);
               lv_obj_set_style_pad_left(badge, 8, 0);
               lv_obj_set_style_pad_right(badge, 8, 0);
-              lv_obj_clear_flag(badge, LV_OBJ_FLAG_SCROLLABLE);
+              lv_obj_set_scrollable(badge, false);
               lv_obj_t *badge_lbl = lv_label_create(badge);
               lv_label_set_text(badge_lbl, "Linked");
               lv_obj_set_style_text_color(badge_lbl, lv_color_hex(0x5B2C87), 0);
@@ -599,7 +599,7 @@ script:
                 std::string msg = "Present the tag to link it to \"" + loc_name + "\".";
                 lv_label_set_text(id(location_link_title), "Waiting for tag...");
                 lv_label_set_text(id(location_link_msg), msg.c_str());
-                lv_obj_clear_flag(id(location_link_modal), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(location_link_modal), false);
               }
             }, LV_EVENT_CLICKED, (void*)(intptr_t) loc.id);
           }
@@ -631,7 +631,7 @@ script:
             lv_obj_set_style_pad_left(row, 12, 0);
             lv_obj_set_style_pad_right(row, 8, 0);
             lv_obj_set_style_pad_column(row, 8, 0);
-            lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_scrollable(row, false);
 
             lv_obj_t *name_lbl = lv_label_create(row);
             lv_label_set_text(name_lbl, plug.name.c_str());
@@ -821,7 +821,7 @@ script:
           // the recolor is silently discarded and the images render transparent.
           // Making the card visible first ensures every subsequent style write
           // immediately marks the image area dirty and is included in the next frame.
-          lv_obj_clear_flag(id(ams_modal_card), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(ams_modal_card), false);
           // Spool icon colour
           unsigned long cv = tr.color_hex.empty() ? 0x555577
                            : strtoul(tr.color_hex.c_str(), nullptr, 16);
@@ -866,21 +866,21 @@ script:
             lv_label_set_text(id(modal_weight_cur), wc);
             char wt[16]; snprintf(wt, sizeof(wt), "/ %d g", total);
             lv_label_set_text(id(modal_weight_tot), wt);
-            lv_obj_clear_flag(id(modal_weight_bar), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(modal_weight_cur), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(modal_weight_tot), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_weight_bar), false);
+            lv_obj_set_hidden(id(modal_weight_cur), false);
+            lv_obj_set_hidden(id(modal_weight_tot), false);
           } else {
-            lv_obj_add_flag(id(modal_weight_bar), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(modal_weight_cur), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(modal_weight_tot), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_weight_bar), true);
+            lv_obj_set_hidden(id(modal_weight_cur), true);
+            lv_obj_set_hidden(id(modal_weight_tot), true);
           }
           // Spool inventory ID — shown under icon in left column; hidden when unknown
           if (tr.spool_id > 0) {
             char ib[16]; snprintf(ib, sizeof(ib), "#%d", tr.spool_id);
             lv_label_set_text(id(modal_spoolid), ib);
-            lv_obj_clear_flag(id(modal_spoolid), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_spoolid), false);
           } else {
-            lv_obj_add_flag(id(modal_spoolid), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_spoolid), true);
             lv_label_set_text(id(modal_spoolid), "");
           }
           // Print Label (espoolbuddy/label_printer_m220.yaml): only for an assigned spool. The
@@ -893,9 +893,9 @@ script:
               lv_obj_set_style_text_font(id(modal_print_lbl), small ? id(roboto_12) : id(roboto_16), LV_PART_MAIN);
               lv_label_set_text(id(modal_print_lbl), t);
             }
-            lv_obj_clear_flag(id(modal_print_btn), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_print_btn), false);
           } else {
-            lv_obj_add_flag(id(modal_print_btn), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(modal_print_btn), true);
           }
           #endif
 
@@ -924,14 +924,14 @@ script:
               : fi.tag_format == "ndef" ? "Overwrite tag with spool"
               : "Write spool to tag");
           if (s.tag_writable)
-            lv_obj_clear_flag(id(tag_menu_write_btn), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(tag_menu_write_btn), false);
           else
-            lv_obj_add_flag(id(tag_menu_write_btn), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_clear_flag(id(tag_menu), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(tag_menu_write_btn), true);
+          lv_obj_set_hidden(id(tag_menu), false);
 
   - id: tag_menu_close
     then:
-      - lambda: 'lv_obj_add_flag(id(tag_menu), LV_OBJ_FLAG_HIDDEN);'
+      - lambda: 'lv_obj_set_hidden(id(tag_menu), true);'
 
   # Open the confirm dialog (confirm_modal in lvgl.yaml) for confirm_action
   # `action`. Unlinking a spool's tag (action 1) also offers "Unlink + Erase"
@@ -947,10 +947,10 @@ script:
           lv_label_set_text(id(confirm_msg), message.c_str());
           lv_label_set_text(id(confirm_ok_lbl), ok_label.c_str());
           if (action == 1 && bambuddy->current_tag_erasable())
-            lv_obj_clear_flag(id(confirm_erase_btn), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(confirm_erase_btn), false);
           else
-            lv_obj_add_flag(id(confirm_erase_btn), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_clear_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(confirm_erase_btn), true);
+          lv_obj_set_hidden(id(confirm_modal), false);
 
   # Open the spool-ID keypad to assign a spool to the empty slot in
   # modal_ams_id/modal_tray_slot.
@@ -997,10 +997,10 @@ script:
           lv_label_set_text(id(keypad_subtitle), subtitle.c_str());
           lv_label_set_text(id(keypad_enter_lbl), ENTER[mode]);
           // A spool ID reads "# 37", a weight "500 g".
-          if (mode == 2) lv_obj_add_flag(id(keypad_prefix), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_clear_flag(id(keypad_prefix), LV_OBJ_FLAG_HIDDEN);
+          if (mode == 2) lv_obj_set_hidden(id(keypad_prefix), true);
+          else lv_obj_set_hidden(id(keypad_prefix), false);
           lv_label_set_text(id(keypad_unit), mode == 2 ? "g" : "");
-          lv_obj_clear_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(keypad_modal), false);
       - script.execute: keypad_show
 
   # A key: 0-9 appends a digit, -1 deletes the last one.
@@ -1024,7 +1024,7 @@ script:
     then:
       - lambda: |-
           const int v = id(keypad_value);
-          char b[8] = "";
+          char b[12] = "";  // any int
           if (v > 0) snprintf(b, sizeof(b), "%d", v);
           lv_label_set_text(id(keypad_number), b);
           // Enter works for a weight at once; for a spool ID only once the
@@ -1054,7 +1054,7 @@ script:
             const auto l = bambuddy->get_spool_lookup();
             if (l.spool_id != v || l.state != bambuddy_api::SpoolLookup::FOUND) return;
           }
-          lv_obj_add_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(keypad_modal), true);
           if (id(keypad_mode) == 2) {
             id(cal_ref_weight) = v;  // remembered for the next calibration
             bambuddy->request_calibration(v);
@@ -1070,8 +1070,8 @@ script:
   - id: close_picker
     then:
       - lambda: |-
-          lv_obj_add_flag(id(nfc_picker_panel), LV_OBJ_FLAG_HIDDEN);
-          if (id(keypad_mode) == 1) lv_obj_add_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(nfc_picker_panel), true);
+          if (id(keypad_mode) == 1) lv_obj_set_hidden(id(keypad_modal), true);
 
   # UI refresh: renders DisplayState into the LVGL widgets. Runs every 400 ms
   # from the interval below, and on demand (script.execute: ui_refresh) right
@@ -1121,11 +1121,11 @@ script:
             // Dialogs opened for the previous spool must not act on this one.
             if (id(nfc_weight_popup_open)) {
               id(nfc_weight_popup_open) = 0;
-              lv_obj_add_flag(id(nfc_weight_popup), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_weight_popup), true);
             }
             if (id(confirm_action) == 1 || id(confirm_action) == 5) {
               id(confirm_action) = 0;
-              lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(confirm_modal), true);
             }
             id(tag_menu_close).execute();
             if (!nfc_episode_active) {
@@ -1197,7 +1197,7 @@ script:
             lv_disp_trig_activity(NULL);
             // Weight-placement is not a touch: hide the guard so the user can
             // interact immediately after the screen wakes from a spool drop.
-            lv_obj_add_flag(id(wake_guard), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(wake_guard), true);
             bl_weight_baseline = s.weight_grams;  // re-arm at the new level
           }
 
@@ -1217,7 +1217,7 @@ script:
               && !id(plate_clear_popup_open) && !id(plate_clear_dismissed)) {
             id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(0).perform();
             lv_disp_trig_activity(NULL);
-            lv_obj_add_flag(id(wake_guard), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(wake_guard), true);
           }
 
           // ---- Audio cues (onboard I2S amp — see espoolbuddy_console.yaml) ----
@@ -1262,7 +1262,7 @@ script:
                 else if (nfc_mode == 1) bambuddy->set_nfc_low_power(true);
                 // Show the wake guard so the first touch only wakes (does not
                 // also press a button underneath).
-                lv_obj_clear_flag(id(wake_guard), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(wake_guard), false);
                 id(qs_close).execute();
                 id(display_backlight).turn_on().set_brightness(0.0f).set_transition_length(800).perform();
                 // Defer WiFi-off + PM configure by 300 ms so the power_state
@@ -1326,7 +1326,7 @@ script:
           if (s.awaiting_plate_clear
               && !id(plate_clear_popup_open) && !id(plate_clear_dismissed)) {
             id(plate_clear_popup_open) = 1;
-            lv_obj_clear_flag(id(plate_clear_popup), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(plate_clear_popup), false);
             // A completed print usually triggers this popup — a short rising
             // "success" chime on the same rising edge that opens it.
             if (id(sound_enabled) && !bambuddy->chime_playing())
@@ -1337,7 +1337,7 @@ script:
             // suppression for the next time the flag goes true again.
             if (id(plate_clear_popup_open)) {
               id(plate_clear_popup_open) = 0;
-              lv_obj_add_flag(id(plate_clear_popup), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(plate_clear_popup), true);
             }
             id(plate_clear_dismissed) = 0;
           }
@@ -1345,7 +1345,7 @@ script:
           // ---- Tag write modal ----
           // Follows the write from request to result; see TagWriteStage.
           if (s.tag_write_stage == bambuddy_api::TagWriteStage::NONE) {
-            lv_obj_add_flag(id(tag_write_modal), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(tag_write_modal), true);
           } else {
             using bambuddy_api::TagWriteStage;
             const auto st = s.tag_write_stage;
@@ -1395,20 +1395,20 @@ script:
             // seconds, and a write on the tag runs to the end.
             const bool waiting = st == TagWriteStage::WAITING;
             const bool finished = st == TagWriteStage::DONE || st == TagWriteStage::FAILED;
-            if (waiting) lv_obj_clear_flag(id(btn_tag_write_cancel), LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(id(btn_tag_write_cancel), LV_OBJ_FLAG_HIDDEN);
-            if (finished) lv_obj_clear_flag(id(btn_tag_write_ok), LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(id(btn_tag_write_ok), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(tag_write_modal), LV_OBJ_FLAG_HIDDEN);
+            if (waiting) lv_obj_set_hidden(id(btn_tag_write_cancel), false);
+            else lv_obj_set_hidden(id(btn_tag_write_cancel), true);
+            if (finished) lv_obj_set_hidden(id(btn_tag_write_ok), false);
+            else lv_obj_set_hidden(id(btn_tag_write_ok), true);
+            lv_obj_set_hidden(id(tag_write_modal), false);
           }
 
           // ---- Number keypad: name the spool a typed spool ID matches ----
-          if (!lv_obj_has_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN)) {
+          if (!lv_obj_is_hidden(id(keypad_modal))) {
             using bambuddy_api::SpoolLookup;
             const int v = id(keypad_value);
             const auto &l = s.spool_lookup;
             if (v <= 0 || id(keypad_mode) == 2) {
-              lv_obj_add_flag(id(keypad_preview), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(keypad_preview), true);
             } else {
               const bool found = l.spool_id == v && l.state == SpoolLookup::FOUND;
               lv_obj_set_style_opa(id(btn_keypad_enter), found ? LV_OPA_COVER : LV_OPA_40, LV_PART_MAIN);
@@ -1431,7 +1431,7 @@ script:
               lv_label_set_text(id(keypad_spool_name), name.c_str());
               lv_label_set_text(id(keypad_spool_detail), detail.c_str());
               lv_obj_set_style_bg_color(id(keypad_swatch), lv_color_hex(swatch), LV_PART_MAIN);
-              lv_obj_clear_flag(id(keypad_preview), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(keypad_preview), false);
             }
           }
 
@@ -1503,8 +1503,8 @@ script:
           // ---- AMS slot card: Print Label status (espoolbuddy/label_printer_m220.yaml) ----
           #ifdef USE_LABEL_PRINTER
           if (label_printer::global_label_printer != nullptr &&
-              !lv_obj_has_flag(id(ams_modal_card), LV_OBJ_FLAG_HIDDEN) &&
-              !lv_obj_has_flag(id(modal_print_btn), LV_OBJ_FLAG_HIDDEN)) {
+              !lv_obj_is_hidden(id(ams_modal_card)) &&
+              !lv_obj_is_hidden(id(modal_print_btn))) {
             int card_spool = 0;
             for (const auto &u : s.ams_units) {
               if (u.id != id(modal_ams_id)) continue;
@@ -1521,8 +1521,8 @@ script:
 
           // ---- NFC tab (sticky spool) ----
           if (s.spool_selected) {
-            lv_obj_add_flag(id(nfc_waiting), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(nfc_spool_box), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(nfc_waiting), true);
+            lv_obj_set_hidden(id(nfc_spool_box), false);
             const bambuddy_api::FilamentInfo &fi = s.current_filament;
 
             // Title: brand + material + subtype, e.g. "Bambu Lab PLA Matte"
@@ -1539,9 +1539,9 @@ script:
             // Storage location badge
             if (!fi.storage_location.empty()) {
               lv_label_set_text(id(nfc_location_text), fi.storage_location.c_str());
-              lv_obj_clear_flag(id(nfc_location_badge), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_location_badge), false);
             } else {
-              lv_obj_add_flag(id(nfc_location_badge), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_location_badge), true);
             }
 
             // Weight: "Xg (Y%)" — remaining grams + percentage, Bambuddy style
@@ -1560,10 +1560,10 @@ script:
               int bar_w = (int)(pct / 100.0f * track_w);
               lv_obj_set_width(id(nfc_progress_fill), bar_w);
               lv_obj_set_style_bg_color(id(nfc_progress_fill), lv_color_hex(bambuddy_api::remaining_bar_color((int)(pct + 0.5f))), LV_PART_MAIN);
-              lv_obj_clear_flag(id(nfc_progress_track), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_progress_track), false);
             } else {
               lv_label_set_text(id(nfc_weight), "");
-              lv_obj_add_flag(id(nfc_progress_track), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_progress_track), true);
             }
 
             if (fi.spool_id > 0) {
@@ -1596,15 +1596,15 @@ script:
               const int key = (int) s.tag_state | fmt_idx << 4 | (menu ? 1 << 8 : 0);
               if (key != prev_key) {
                 prev_key = key;
-                lv_obj_add_flag(id(nfc_icon_bambu), LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(id(nfc_icon_opentag3d), LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(id(nfc_icon_nfc), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_icon_bambu), true);
+                lv_obj_set_hidden(id(nfc_icon_opentag3d), true);
+                lv_obj_set_hidden(id(nfc_icon_nfc), true);
                 if (fmt_idx == 1) {
-                  lv_obj_clear_flag(id(nfc_icon_bambu), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(nfc_icon_bambu), false);
                 } else if (fmt_idx == 2) {
-                  lv_obj_clear_flag(id(nfc_icon_opentag3d), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(nfc_icon_opentag3d), false);
                 } else if (fmt_idx == 3) {
-                  lv_obj_clear_flag(id(nfc_icon_nfc), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(nfc_icon_nfc), false);
                 }
                 const char *txt = nullptr;
                 uint32_t bg = 0, border = 0, fg = 0x777799;
@@ -1620,14 +1620,14 @@ script:
                 if (txt != nullptr) {
                   lv_label_set_text(id(nfc_tag_chip_lbl), txt);
                   lv_obj_set_style_text_color(id(nfc_tag_chip_lbl), lv_color_hex(fg), LV_PART_MAIN);
-                  lv_obj_clear_flag(id(nfc_tag_chip_lbl), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(nfc_tag_chip_lbl), false);
                   lv_obj_set_style_bg_color(id(nfc_tag_chip), lv_color_hex(bg), LV_PART_MAIN);
                   lv_obj_set_style_bg_opa(id(nfc_tag_chip), LV_OPA_COVER, LV_PART_MAIN);
                   lv_obj_set_style_border_color(id(nfc_tag_chip), lv_color_hex(border), LV_PART_MAIN);
                   lv_obj_set_style_border_width(id(nfc_tag_chip), 2, LV_PART_MAIN);
                   lv_obj_set_style_pad_right(id(nfc_tag_chip), 8, LV_PART_MAIN);
                 } else {
-                  lv_obj_add_flag(id(nfc_tag_chip_lbl), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(nfc_tag_chip_lbl), true);
                   lv_obj_set_style_bg_opa(id(nfc_tag_chip), LV_OPA_TRANSP, LV_PART_MAIN);
                   lv_obj_set_style_border_width(id(nfc_tag_chip), 0, LV_PART_MAIN);
                   lv_obj_set_style_pad_right(id(nfc_tag_chip), 4, LV_PART_MAIN);
@@ -1640,11 +1640,11 @@ script:
                                                    LV_PART_MAIN);
                 }
                 if (menu) {
-                  lv_obj_clear_flag(id(nfc_tag_chip_more), LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_add_flag(id(nfc_tag_chip), LV_OBJ_FLAG_CLICKABLE);
+                  lv_obj_set_hidden(id(nfc_tag_chip_more), false);
+                  lv_obj_set_clickable(id(nfc_tag_chip), true);
                 } else {
-                  lv_obj_add_flag(id(nfc_tag_chip_more), LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_clear_flag(id(nfc_tag_chip), LV_OBJ_FLAG_CLICKABLE);
+                  lv_obj_set_hidden(id(nfc_tag_chip_more), true);
+                  lv_obj_set_clickable(id(nfc_tag_chip), false);
                 }
               }
             }
@@ -1658,12 +1658,12 @@ script:
               if (ttl_s > 0) {
                 char ttlbuf[16]; snprintf(ttlbuf, sizeof(ttlbuf), "%ds", ttl_s);
                 lv_label_set_text(id(nfc_ttl), ttlbuf);
-                lv_obj_clear_flag(id(nfc_ttl), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_ttl), false);
               } else {
-                lv_obj_add_flag(id(nfc_ttl), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_ttl), true);
               }
             } else if (id(nfc_weight_popup_open) == 0) {
-              lv_obj_add_flag(id(nfc_ttl), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_ttl), true);
             }
             // (when popup is open the TTL label keeps its last displayed value)
 
@@ -1671,9 +1671,9 @@ script:
             if (s.assign_success) {
               std::string msg = std::string("Assigned: ") + s.assign_slot_desc;
               lv_label_set_text(id(nfc_assign_text), msg.c_str());
-              lv_obj_clear_flag(id(nfc_assign_banner), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_assign_banner), false);
             } else {
-              lv_obj_add_flag(id(nfc_assign_banner), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_assign_banner), true);
             }
 
             // ---- Action row: Quick Weight | Print Label | Done (nfc_action_row is a
@@ -1682,7 +1682,7 @@ script:
             // width/x math to keep in sync with the YAML any more) ----
             // Unlink is in the tag menu, opened from the tag chip.)
             if (fi.spool_id > 0 && s.scale_ok) {
-              lv_obj_clear_flag(id(btn_nfc_weight), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(btn_nfc_weight), false);
               // Live weight shortcut: show net (filament only) and total (spool+filament).
               if (s.weight_stable && s.weight_grams > 5.0f) {
                 char wshort[48];
@@ -1699,21 +1699,21 @@ script:
               }
             } else {
               // No Quick Weight without a scale or a spool id
-              lv_obj_add_flag(id(btn_nfc_weight), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(btn_nfc_weight), true);
             }
 
             // Print Label: only built with the espoolbuddy/label_printer_m220.yaml package. While
             // printing, and briefly after, the button shows how it's going.
             #ifdef USE_LABEL_PRINTER
             if (fi.spool_id > 0 && label_printer::global_label_printer != nullptr) {
-              lv_obj_clear_flag(id(btn_nfc_print), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(btn_nfc_print), false);
               bool small;
               if (const char *t = label_printer::button_text_update(id(lbl_nfc_print_btn), fi.spool_id, &small)) {
                 lv_obj_set_style_text_font(id(lbl_nfc_print_btn), small ? id(roboto_12) : id(roboto_16), LV_PART_MAIN);
                 lv_label_set_text(id(lbl_nfc_print_btn), t);
               }
             } else {
-              lv_obj_add_flag(id(btn_nfc_print), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(btn_nfc_print), true);
             }
             #endif
 
@@ -1742,16 +1742,16 @@ script:
                 if (!fi.subtype.empty()) prop_info += " " + fi.subtype;
                 if (!fi.brand.empty())   prop_info += " \xc2\xb7 " + fi.brand;
                 lv_label_set_text(id(nfc_archive_prop_info), prop_info.c_str());
-                lv_obj_clear_flag(id(nfc_archive_proposal_popup), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_archive_proposal_popup), false);
               } else if (!s.propose_archive) {
-                lv_obj_add_flag(id(nfc_archive_proposal_popup), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
               }
               prev_propose_archive = s.propose_archive;
             }
 
             // Make sure other NFC panels are hidden
-            lv_obj_add_flag(id(nfc_waiting),        LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(nfc_unlinked_panel), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(nfc_waiting), true);
+            lv_obj_set_hidden(id(nfc_unlinked_panel), true);
             id(close_picker).execute();
 
           } else if (s.nfc_state == bambuddy_api::NFCTagState::PRESENT
@@ -1764,12 +1764,12 @@ script:
             //   • dismissed_known_uid match — user tapped "Done" on a linked spool
             //     (dismiss_spool() clears spool_selected while the tag is still present)
             // Don't interrupt the picker if the user already opened it.
-            lv_obj_add_flag(id(nfc_waiting),                 LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(nfc_spool_box),               LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(nfc_archive_proposal_popup),  LV_OBJ_FLAG_HIDDEN);
-            bool picker_open = !lv_obj_has_flag(id(nfc_picker_panel), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(nfc_waiting), true);
+            lv_obj_set_hidden(id(nfc_spool_box), true);
+            lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
+            bool picker_open = !lv_obj_is_hidden(id(nfc_picker_panel));
             if (!picker_open) {
-              lv_obj_clear_flag(id(nfc_unlinked_panel), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(nfc_unlinked_panel), false);
               lv_label_set_text(id(nfc_unlinked_uid),
                   s.last_tag_uid.empty() ? "" : ("UID " + s.last_tag_uid).c_str());
               // Decoded tag (Bambu Lab, OpenTag3D, or OpenSpool/FilaMan as Bambuddy
@@ -1839,16 +1839,16 @@ script:
             if (s.nfc_state != bambuddy_api::NFCTagState::PRESENT) {
               id(nfc_unlinked_dismissed) = 0;
             }
-            lv_obj_add_flag(id(nfc_spool_box),               LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(nfc_unlinked_panel),          LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(nfc_archive_proposal_popup),  LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(nfc_spool_box), true);
+            lv_obj_set_hidden(id(nfc_unlinked_panel), true);
+            lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
             id(close_picker).execute();
             id(tag_menu_close).execute();  // the spool it was opened for is gone
             if (id(confirm_action) == 5) {  // so is the tag an overwrite was asked for
               id(confirm_action) = 0;
-              lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(confirm_modal), true);
             }
-            lv_obj_clear_flag(id(nfc_waiting),      LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(nfc_waiting), false);
             lv_label_set_text(id(nfc_waiting_text),
                 s.tag_resolving ? "Identifying tag..." : "Place spool tag on reader");
           }
@@ -1898,10 +1898,10 @@ script:
 
               // Loading / empty state
               if (loading) {
-                lv_obj_clear_flag(id(nfc_picker_loading), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_picker_loading), false);
                 lv_label_set_text(id(nfc_picker_loading), "Loading...");
               } else {
-                lv_obj_add_flag(id(nfc_picker_loading), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(nfc_picker_loading), true);
               }
 
               // Helper arrays for widget access
@@ -1946,10 +1946,10 @@ script:
                   char idb[12];
                   snprintf(idb, sizeof(idb), "#%d", sp.id);
                   lv_label_set_text(pid[si], idb);
-                  lv_obj_clear_flag(pb[si], LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(pb[si], false);
                 } else {
                   lv_obj_set_user_data(pb[si], (void*)(intptr_t)0);
-                  lv_obj_add_flag(pb[si], LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(pb[si], true);
                 }
               }
             }
@@ -1975,9 +1975,9 @@ script:
           if (!s.location_link_conflict_msg.empty()) {
             lv_label_set_text(id(location_link_title), "Already Linked");
             lv_label_set_text(id(location_link_msg), s.location_link_conflict_msg.c_str());
-            lv_obj_clear_flag(id(location_link_modal), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(location_link_modal), false);
           } else if (s.location_link_pending_id == 0) {
-            lv_obj_add_flag(id(location_link_modal), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(location_link_modal), true);
           }
 
           // ---- Smart plugs popup: rebuild rows when the list changes ----
@@ -2022,8 +2022,8 @@ script:
 
             if (ams_dirty) {
               lv_label_set_text(id(ams_empty), s.printers.empty() ? "No printer selected" : "No AMS data");
-              if (n_ams == 0) lv_obj_clear_flag(id(ams_empty), LV_OBJ_FLAG_HIDDEN);
-              else            lv_obj_add_flag(id(ams_empty), LV_OBJ_FLAG_HIDDEN);
+              if (n_ams == 0) lv_obj_set_hidden(id(ams_empty), false);
+              else            lv_obj_set_hidden(id(ams_empty), true);
 
               // ---- Regular-row widget arrays (8 rows) ----
               lv_obj_t *row[8]  = {id(ams_row0),id(ams_row1),id(ams_row2),id(ams_row3),
@@ -2201,8 +2201,8 @@ script:
                 lv_obj_set_user_data(hit, (void*)(intptr_t)(pr ? d : (0x40000000u | d)));
               };
 
-              lv_obj_add_flag(id(ams_hdr_l), LV_OBJ_FLAG_HIDDEN);
-              lv_obj_add_flag(id(ams_hdr_r), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(ams_hdr_l), true);
+              lv_obj_set_hidden(id(ams_hdr_r), true);
               // Visible rows per page. ams_rows_wrap (tab_ams.yaml) is a real
               // flex column now -- on-screen stacking order/position comes from
               // each widget's index among its (non-hidden) siblings, set below via
@@ -2509,24 +2509,24 @@ script:
                   unsigned long cv = tr.color_hex.empty() ? 0x555577
                                    : strtoul(tr.color_hex.c_str(), nullptr, 16);
                   lv_obj_set_style_img_recolor(p_fi, lv_color_hex(cv), LV_PART_MAIN);
-                  lv_obj_clear_flag(p_fi, LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_clear_flag(p_hu, LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_add_flag(p_em, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_fi, false);
+                  lv_obj_set_hidden(p_hu, false);
+                  lv_obj_set_hidden(p_em, true);
                   lv_label_set_text(p_ty, tr.material_type.empty() ? "?" : tr.material_type.c_str());
                   if (tr.spool_id > 0) { char ib[16]; snprintf(ib, sizeof(ib), "#%d", tr.spool_id);
                                          lv_label_set_text(p_id_lbl, ib); }
                   else lv_label_set_text(p_id_lbl, "");
                 } else {
-                  lv_obj_add_flag(p_fi, LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_add_flag(p_hu, LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_clear_flag(p_em, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_fi, true);
+                  lv_obj_set_hidden(p_hu, true);
+                  lv_obj_set_hidden(p_em, false);
                   lv_label_set_text(p_ty, ""); lv_label_set_text(p_id_lbl, "");
                 }
                 // Active-spool dashed ring overlay
                 if (active && present) {
-                  lv_obj_clear_flag(p_ac, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_ac, false);
                 } else {
-                  lv_obj_add_flag(p_ac, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_ac, true);
                 }
                 // Vertical fill bar — only shown when weight is known
                 if (present && !unit.trays.empty() && unit.trays[0].label_weight_g > 0.0f) {
@@ -2536,9 +2536,9 @@ script:
                   lv_obj_set_height(p_barf, fill_h);
                   lv_obj_set_y(p_barf, slot_bar_bottom - fill_h);
                   lv_obj_set_style_bg_color(p_barf, lv_color_hex(bambuddy_api::remaining_bar_color((int)(pct * 100.0f + 0.5f))), LV_PART_MAIN);
-                  lv_obj_clear_flag(p_bar, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_bar, false);
                 } else {
-                  lv_obj_add_flag(p_bar, LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(p_bar, true);
                   lv_obj_set_height(p_barf, 0);
                 }
               };
@@ -2590,10 +2590,10 @@ script:
                 }
                 apply_slot_geom(p_icon, p_fi, p_hu, p_em, p_ac, p_bar, p_barf, p_ty, p_id_lbl,
                                  icon_x, label_x);
-                if (unit.is_vt) { lv_obj_add_flag(p_ht, LV_OBJ_FLAG_HIDDEN);
-                                   lv_obj_clear_flag(p_vt, LV_OBJ_FLAG_HIDDEN); }
-                else             { lv_obj_clear_flag(p_ht, LV_OBJ_FLAG_HIDDEN);
-                                   lv_obj_add_flag(p_vt, LV_OBJ_FLAG_HIDDEN); }
+                if (unit.is_vt) { lv_obj_set_hidden(p_ht, true);
+                                   lv_obj_set_hidden(p_vt, false); }
+                else             { lv_obj_set_hidden(p_ht, false);
+                                   lv_obj_set_hidden(p_vt, true); }
                 { char nb[40];
                   if (unit.is_vt) {
                     if (nz[0] && !on_grid) snprintf(nb, sizeof(nb), "Ext-%s", nz);
@@ -2621,16 +2621,16 @@ script:
 
               // Blank the B side when an odd single-slot unit has no partner.
               auto blank_b = [&](int k) {
-                lv_obj_add_flag(pb_ht[k], LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(pb_vt[k], LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(pb_ht[k], true);
+                lv_obj_set_hidden(pb_vt[k], true);
                 lv_label_set_text(pb_nm[k], ""); lv_label_set_text(pb_th[k], "");
                 lv_label_set_text(pb_nz[k], "");
-                lv_obj_add_flag(pb_fi[k], LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(pb_hu[k], LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(pb_em[k], LV_OBJ_FLAG_HIDDEN);
-                lv_obj_add_flag(pb_ac[k], LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(pb_fi[k], true);
+                lv_obj_set_hidden(pb_hu[k], true);
+                lv_obj_set_hidden(pb_em[k], true);
+                lv_obj_set_hidden(pb_ac[k], true);
                 lv_label_set_text(pb_ty[k], ""); lv_label_set_text(pb_id[k], "");
-                lv_obj_add_flag(pb_bar[k], LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(pb_bar[k], true);
                 lv_obj_set_height(pb_barf[k], 0);
               };
 
@@ -2659,13 +2659,13 @@ script:
                   // Reorder among flex siblings to sp -- flex then owns the actual
                   // on-screen stacking position (see comment above ams_rows_wrap).
                   lv_obj_move_to_index(prow[k], sp);
-                  lv_obj_clear_flag(prow[k], LV_OBJ_FLAG_SCROLLABLE);
-                  lv_obj_clear_flag(prow[k], LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_scrollable(prow[k], false);
+                  lv_obj_set_hidden(prow[k], false);
                   lv_obj_set_height(prow[k], ROW_H);
                   lv_obj_set_user_data(pa_hit[k], (void*)(intptr_t)-1);
                   lv_obj_set_user_data(pb_hit[k], (void*)(intptr_t)-1);
                   lv_obj_set_user_data(pc_hit[k], (void*)(intptr_t)-1);
-                  lv_obj_add_flag(pc_hit[k], LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(pc_hit[k], true);
                   bool two_ht = u_b >= 0 && !s.ams_units[u_b].is_vt;
                   bool wide_single = u_b >= 0 && u_c < 0 && SCREEN_H >= 400;
                   if (two_ht || wide_single) {
@@ -2736,7 +2736,7 @@ script:
                                       icon_at(c_col) - b0, label_at(c_col) - b0);
                       fill_spool(s.ams_units[u_c], pc_fi[k], pc_hu[k], pc_em[k], pc_ac[k],
                                  pc_ty[k], pc_id[k], pc_bar[k], pc_barf[k]);
-                      lv_obj_clear_flag(pc_icon[k], LV_OBJ_FLAG_HIDDEN);
+                      lv_obj_set_hidden(pc_icon[k], false);
                       lv_label_set_text(pc_noz[k], nz_c);
                       lv_obj_set_width(pc_noz[k], noz_w);
                       lv_obj_set_style_text_font(pc_noz[k], tier_noz_font, LV_PART_MAIN);
@@ -2744,20 +2744,20 @@ script:
                       // Its own target over its column, on top of side B's.
                       lv_obj_set_x(pc_hit[k], col_x(c_col) - b0);
                       lv_obj_set_width(pc_hit[k], col_w);
-                      lv_obj_clear_flag(pc_hit[k], LV_OBJ_FLAG_HIDDEN);
+                      lv_obj_set_hidden(pc_hit[k], false);
                       set_hit(pc_hit[k], s.ams_units[u_c]);
                     }
                   }
                   if (u_c < 0) {
-                    lv_obj_add_flag(pc_icon[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(pc_icon[k], true);
                     lv_label_set_text(pc_noz[k], "");
                     lv_label_set_text(pc_ty[k], ""); lv_label_set_text(pc_id[k], "");
                   }
                   // Nothing to separate unless the row has a second section.
-                  if (u_b >= 0) lv_obj_clear_flag(p_div[k], LV_OBJ_FLAG_HIDDEN);
-                  else          lv_obj_add_flag(p_div[k], LV_OBJ_FLAG_HIDDEN);
+                  if (u_b >= 0) lv_obj_set_hidden(p_div[k], false);
+                  else          lv_obj_set_hidden(p_div[k], true);
                 } else {
-                  lv_obj_add_flag(prow[k], LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(prow[k], true);
                 }
                 pending_u = -1;
               };
@@ -2780,8 +2780,8 @@ script:
                   ds++;
                   if (sp >= 0 && sp < PER_PAGE) {
                     lv_obj_move_to_index(row[k], sp);
-                    lv_obj_clear_flag(row[k], LV_OBJ_FLAG_SCROLLABLE);
-                    lv_obj_clear_flag(row[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_scrollable(row[k], false);
+                    lv_obj_set_hidden(row[k], false);
                     lv_obj_set_height(row[k], ROW_H);
                     apply_info_geom(rinfo[k], ric[k], rht[k], rvt[k], rnm[k], rth[k], rnz[k],
                                      name_w, noz_x, info_w);
@@ -2796,9 +2796,9 @@ script:
                       lv_obj_set_style_text_color(rth[k], lv_color_hex(unit.drying ? 0xFF9E6E : 0xCCCCDD), LV_PART_MAIN);
                       lv_obj_set_style_img_recolor(ric[k], lv_color_hex(unit.drying ? 0xFF9E6E : 0x7B9EFF), LV_PART_MAIN); }
                     lv_label_set_text(rnz[k], nz);
-                    lv_obj_clear_flag(ric[k], LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_add_flag(rht[k], LV_OBJ_FLAG_HIDDEN);
-                    lv_obj_add_flag(rvt[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(ric[k], false);
+                    lv_obj_set_hidden(rht[k], true);
+                    lv_obj_set_hidden(rvt[k], true);
                     for (int j = 0; j < 4; j++) {
                       apply_slot_geom(rslicon[k][j], rfill[k][j], rhub[k][j], remp[k][j], ract[k][j],
                                        rbar[k][j], rbarf[k][j], rtype[k][j], rid_r[k][j], -1, -1);
@@ -2815,17 +2815,17 @@ script:
                         unsigned long cv = tr.color_hex.empty() ? 0x555577
                                          : strtoul(tr.color_hex.c_str(), nullptr, 16);
                         lv_obj_set_style_img_recolor(rfill[k][j], lv_color_hex(cv), LV_PART_MAIN);
-                        lv_obj_clear_flag(rfill[k][j], LV_OBJ_FLAG_HIDDEN);
-                        lv_obj_clear_flag(rhub[k][j], LV_OBJ_FLAG_HIDDEN);
-                        lv_obj_add_flag(remp[k][j], LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_set_hidden(rfill[k][j], false);
+                        lv_obj_set_hidden(rhub[k][j], false);
+                        lv_obj_set_hidden(remp[k][j], true);
                         lv_label_set_text(rtype[k][j], tr.material_type.empty() ? "?" : tr.material_type.c_str());
                         if (tr.spool_id > 0) { char ib[16]; snprintf(ib, sizeof(ib), "#%d", tr.spool_id);
                                                lv_label_set_text(rid_r[k][j], ib); }
                         else lv_label_set_text(rid_r[k][j], "");
                         lv_obj_set_user_data(rhit[k][j],
                           (void*)(intptr_t)(((unsigned)unit.id << 16) | (unsigned)(tr.slot & 0xFF)));
-                        lv_obj_add_flag(rhit[k][j],   LV_OBJ_FLAG_CLICKABLE);
-                        lv_obj_clear_flag(rhit[k][j], LV_OBJ_FLAG_SCROLLABLE);
+                        lv_obj_set_clickable(rhit[k][j], true);
+                        lv_obj_set_scrollable(rhit[k][j], false);
                         // Vertical fill bar — only shown when weight is known
                         if (tr.label_weight_g > 0.0f) {
                           float pct = std::max(0.0f, std::min(1.0f, tr.remaining_g / tr.label_weight_g));
@@ -2833,34 +2833,34 @@ script:
                           lv_obj_set_height(rbarf[k][j], fill_h);
                           lv_obj_set_y(rbarf[k][j], slot_bar_bottom - fill_h);
                           lv_obj_set_style_bg_color(rbarf[k][j], lv_color_hex(bambuddy_api::remaining_bar_color((int)(pct * 100.0f + 0.5f))), LV_PART_MAIN);
-                          lv_obj_clear_flag(rbar[k][j], LV_OBJ_FLAG_HIDDEN);
+                          lv_obj_set_hidden(rbar[k][j], false);
                         } else {
-                          lv_obj_add_flag(rbar[k][j], LV_OBJ_FLAG_HIDDEN);
+                          lv_obj_set_hidden(rbar[k][j], true);
                           lv_obj_set_height(rbarf[k][j], 0);
                         }
                       } else {
-                        lv_obj_add_flag(rfill[k][j], LV_OBJ_FLAG_HIDDEN);
-                        lv_obj_add_flag(rhub[k][j], LV_OBJ_FLAG_HIDDEN);
-                        lv_obj_clear_flag(remp[k][j], LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_set_hidden(rfill[k][j], true);
+                        lv_obj_set_hidden(rhub[k][j], true);
+                        lv_obj_set_hidden(remp[k][j], false);
                         lv_label_set_text(rtype[k][j], ""); lv_label_set_text(rid_r[k][j], "");
                         // Empty slot: pack ams_id+slot with bit 30 set so the hit
                         // handler opens the assign-by-id dialog instead of the modal.
                         lv_obj_set_user_data(rhit[k][j],
                           (void*)(intptr_t)(0x40000000u | ((unsigned)unit.id << 16) | (unsigned)(j & 0xFF)));
-                        lv_obj_add_flag(rhit[k][j],   LV_OBJ_FLAG_CLICKABLE);
-                        lv_obj_clear_flag(rhit[k][j], LV_OBJ_FLAG_SCROLLABLE);
-                        lv_obj_add_flag(rbar[k][j], LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_set_clickable(rhit[k][j], true);
+                        lv_obj_set_scrollable(rhit[k][j], false);
+                        lv_obj_set_hidden(rbar[k][j], true);
                         lv_obj_set_height(rbarf[k][j], 0);
                       }
                       // Active-spool dashed ring overlay
                       if (active && pr) {
-                        lv_obj_clear_flag(ract[k][j], LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_set_hidden(ract[k][j], false);
                       } else {
-                        lv_obj_add_flag(ract[k][j], LV_OBJ_FLAG_HIDDEN);
+                        lv_obj_set_hidden(ract[k][j], true);
                       }
                     }
                   } else {
-                    lv_obj_add_flag(row[k], LV_OBJ_FLAG_HIDDEN);
+                    lv_obj_set_hidden(row[k], true);
                   }
                 }
               };
@@ -2890,11 +2890,11 @@ script:
               if (pending_u >= 0) flush_pending(-1, "", -1, "");
 
               // Hide unused widget slots
-              for (int k = reg_used;  k < 8; k++) lv_obj_add_flag(row[k],  LV_OBJ_FLAG_HIDDEN);
-              for (int k = pair_used; k < 5; k++) lv_obj_add_flag(prow[k], LV_OBJ_FLAG_HIDDEN);
+              for (int k = reg_used;  k < 8; k++) lv_obj_set_hidden(row[k], true);
+              for (int k = pair_used; k < 5; k++) lv_obj_set_hidden(prow[k], true);
 
               // Disable scrolling on the AMS container (nav buttons replace drag-scroll)
-              lv_obj_clear_flag(id(content_ams), LV_OBJ_FLAG_SCROLLABLE);
+              lv_obj_set_scrollable(id(content_ams), false);
 
               // Pagination nav bar
               {
@@ -2904,9 +2904,9 @@ script:
                 if (page >= max_page) { id(ams_page) = max_page - 1; }
                 bool show_nav = (max_page > 1);
                 if (show_nav) {
-                  lv_obj_clear_flag(id(ams_pg_prev), LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_clear_flag(id(ams_pg_next), LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_clear_flag(id(ams_pg_label), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(ams_pg_prev), false);
+                  lv_obj_set_hidden(id(ams_pg_next), false);
+                  lv_obj_set_hidden(id(ams_pg_label), false);
                   if (page == 0)
                     lv_obj_add_state(id(ams_pg_prev), LV_STATE_DISABLED);
                   else
@@ -2918,9 +2918,9 @@ script:
                   char pb[32]; snprintf(pb, sizeof(pb), "%d / %d", page + 1, max_page);
                   lv_label_set_text(id(ams_pg_label), pb);
                 } else {
-                  lv_obj_add_flag(id(ams_pg_prev),  LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_add_flag(id(ams_pg_next),  LV_OBJ_FLAG_HIDDEN);
-                  lv_obj_add_flag(id(ams_pg_label), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(ams_pg_prev), true);
+                  lv_obj_set_hidden(id(ams_pg_next), true);
+                  lv_obj_set_hidden(id(ams_pg_label), true);
                 }
               }
             } // end if (ams_dirty)
@@ -2930,10 +2930,10 @@ script:
               bool toast_on = s.ams_removed_toast_expiry_ms > 0 &&
                               millis() < s.ams_removed_toast_expiry_ms;
               if (toast_on) {
-                lv_obj_clear_flag(id(ams_removed_toast), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(ams_removed_toast), false);
                 lv_label_set_text(id(ams_removed_toast_lbl), s.ams_removed_spool_desc.c_str());
               } else {
-                lv_obj_add_flag(id(ams_removed_toast), LV_OBJ_FLAG_HIDDEN);
+                lv_obj_set_hidden(id(ams_removed_toast), true);
               }
             }
           } // end dirty-check block
@@ -2957,11 +2957,11 @@ script:
                                    id(cfg_p12_d), id(cfg_p13_d), id(cfg_p14_d), id(cfg_p15_d), id(cfg_p16_d), id(cfg_p17_d),
                                    id(cfg_p18_d), id(cfg_p19_d), id(cfg_p20_d), id(cfg_p21_d), id(cfg_p22_d), id(cfg_p23_d),
                                    id(cfg_p24_d)};
-            if (np == 0) lv_obj_clear_flag(id(cfg_empty), LV_OBJ_FLAG_HIDDEN);
-            else         lv_obj_add_flag(id(cfg_empty), LV_OBJ_FLAG_HIDDEN);
+            if (np == 0) lv_obj_set_hidden(id(cfg_empty), false);
+            else         lv_obj_set_hidden(id(cfg_empty), true);
             for (int i = 0; i < 25; i++) {
-              if (i >= np) { lv_obj_add_flag(pbtn[i], LV_OBJ_FLAG_HIDDEN); continue; }
-              lv_obj_clear_flag(pbtn[i], LV_OBJ_FLAG_HIDDEN);
+              if (i >= np) { lv_obj_set_hidden(pbtn[i], true); continue; }
+              lv_obj_set_hidden(pbtn[i], false);
               lv_label_set_text(pnm[i], s.printers[i].name.c_str());
               lv_obj_set_style_text_color(pnm[i],
                   i == sel ? lv_color_hex(0x7BB4FF) : lv_color_hex(0xDDDDEE), LV_PART_MAIN);
@@ -3017,7 +3017,7 @@ script:
             // list the popup renders from, so the two can never disagree
             // about a plug's state.
             if (s.power_plug_id > 0) {
-              lv_obj_clear_flag(id(qs_tile_plug), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(qs_tile_plug), false);
               bool plug_on = false;
               for (const auto &p : s.plugs) {
                 if (p.id == s.power_plug_id) { plug_on = p.on; break; }
@@ -3027,12 +3027,12 @@ script:
                   plug_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0x666688),
                   LV_PART_MAIN);
             } else if (!s.plugs.empty()) {
-              lv_obj_clear_flag(id(qs_tile_plug), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(qs_tile_plug), false);
               lv_label_set_text(id(qs_plug_sub), "Plugs");
               lv_obj_set_style_text_color(id(qs_plug_icon),
                   lv_color_hex(0x666688), LV_PART_MAIN);
             } else {
-              lv_obj_add_flag(id(qs_tile_plug), LV_OBJ_FLAG_HIDDEN);
+              lv_obj_set_hidden(id(qs_tile_plug), true);
             }
           }
 

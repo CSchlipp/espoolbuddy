@@ -468,7 +468,7 @@ lvgl:
                                                 pad_right: 16
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_clear_flag(id(content_system), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_system), false);'
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "System", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
                                                   - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
@@ -487,7 +487,7 @@ lvgl:
                                                 pad_right: 16
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_clear_flag(id(content_features), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_features), false);'
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "Features", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
                                                   - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
@@ -507,7 +507,7 @@ lvgl:
                                                 on_click:
                                                   then:
                                                     - lambda: |-
-                                                        lv_obj_clear_flag(id(content_storage), LV_OBJ_FLAG_HIDDEN);
+                                                        lv_obj_set_hidden(id(content_storage), false);
                                                         bambuddy->request_storage_locations();
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "Storage Locations", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
@@ -565,7 +565,7 @@ lvgl:
                                                 scrollbar_mode: "OFF"
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_add_flag(id(content_system), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_system), true);'
                                                 widgets:
                                                   - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
                                             - label:
@@ -641,7 +641,7 @@ lvgl:
                                                       pad_right: 8
                                                       on_click:
                                                         then:
-                                                          - lambda: 'lv_obj_clear_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);'
+                                                          - lambda: 'lv_obj_set_hidden(id(printer_modal), false);'
                                                       widgets:
                                                         - label: {id: lbl_printer_sel_icon, width: 24, text: "\U000F0765", text_font: mdi_24, pad_top: 6, text_color: 0x666688}
                                                         - label: {id: lbl_printer_sel, flex_grow: 1, text: "—", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE, long_mode: DOT}
@@ -741,7 +741,7 @@ lvgl:
                                                       pad_right: 8
                                                       on_click:
                                                         then:
-                                                          - lambda: 'lv_obj_clear_flag(id(content_sleep), LV_OBJ_FLAG_HIDDEN);'
+                                                          - lambda: 'lv_obj_set_hidden(id(content_sleep), false);'
                                                       widgets:
                                                         - label: {flex_grow: 1, text: "Sleep settings", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
                                                         - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
@@ -817,7 +817,7 @@ lvgl:
                                                 scrollbar_mode: "OFF"
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_add_flag(id(content_features), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_features), true);'
                                                 widgets:
                                                   - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
                                             - label:
@@ -1098,7 +1098,7 @@ lvgl:
                                                 scrollbar_mode: "OFF"
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_add_flag(id(content_sleep), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_sleep), true);'
                                                 widgets:
                                                   - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
                                             - label:
@@ -1409,7 +1409,7 @@ lvgl:
                                                 scrollbar_mode: "OFF"
                                                 on_click:
                                                   then:
-                                                    - lambda: 'lv_obj_add_flag(id(content_storage), LV_OBJ_FLAG_HIDDEN);'
+                                                    - lambda: 'lv_obj_set_hidden(id(content_storage), true);'
                                                 widgets:
                                                   - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
                                             - label:
@@ -1688,7 +1688,7 @@ lvgl:
                               scrollbar_mode: "OFF"
                               on_click:
                                 then:
-                                  - lambda: "lv_obj_add_flag(id(ams_modal_card), LV_OBJ_FLAG_HIDDEN);"
+                                  - lambda: "lv_obj_set_hidden(id(ams_modal_card), true);"
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
@@ -1792,7 +1792,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 0;
                                           bambuddy->set_selected_printer(0);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p0_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p0_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1814,7 +1814,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 1;
                                           bambuddy->set_selected_printer(1);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p1_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p1_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1836,7 +1836,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 2;
                                           bambuddy->set_selected_printer(2);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p2_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p2_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1858,7 +1858,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 3;
                                           bambuddy->set_selected_printer(3);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p3_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p3_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1880,7 +1880,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 4;
                                           bambuddy->set_selected_printer(4);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p4_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p4_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1902,7 +1902,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 5;
                                           bambuddy->set_selected_printer(5);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p5_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p5_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1924,7 +1924,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 6;
                                           bambuddy->set_selected_printer(6);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p6_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p6_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1946,7 +1946,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 7;
                                           bambuddy->set_selected_printer(7);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p7_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p7_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1968,7 +1968,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 8;
                                           bambuddy->set_selected_printer(8);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p8_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p8_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -1990,7 +1990,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 9;
                                           bambuddy->set_selected_printer(9);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p9_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p9_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2012,7 +2012,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 10;
                                           bambuddy->set_selected_printer(10);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p10_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p10_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2034,7 +2034,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 11;
                                           bambuddy->set_selected_printer(11);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p11_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p11_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2056,7 +2056,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 12;
                                           bambuddy->set_selected_printer(12);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p12_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p12_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2078,7 +2078,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 13;
                                           bambuddy->set_selected_printer(13);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p13_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p13_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2100,7 +2100,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 14;
                                           bambuddy->set_selected_printer(14);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p14_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p14_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2122,7 +2122,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 15;
                                           bambuddy->set_selected_printer(15);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p15_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p15_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2144,7 +2144,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 16;
                                           bambuddy->set_selected_printer(16);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p16_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p16_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2166,7 +2166,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 17;
                                           bambuddy->set_selected_printer(17);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p17_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p17_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2188,7 +2188,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 18;
                                           bambuddy->set_selected_printer(18);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p18_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p18_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2210,7 +2210,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 19;
                                           bambuddy->set_selected_printer(19);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p19_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p19_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2232,7 +2232,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 20;
                                           bambuddy->set_selected_printer(20);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p20_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p20_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2254,7 +2254,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 21;
                                           bambuddy->set_selected_printer(21);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p21_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p21_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2276,7 +2276,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 22;
                                           bambuddy->set_selected_printer(22);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p22_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p22_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2298,7 +2298,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 23;
                                           bambuddy->set_selected_printer(23);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p23_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p23_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2320,7 +2320,7 @@ lvgl:
                                       - lambda: |-
                                           id(selected_printer_idx) = 24;
                                           bambuddy->set_selected_printer(24);
-                                          lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);
+                                          lv_obj_set_hidden(id(printer_modal), true);
                                   widgets:
                                     - label: {id: cfg_p24_d, width: 26, text: "", text_font: mdi_24, text_color: 0x8888AA}
                                     - label: {id: cfg_p24_n, flex_grow: 1, text: "", text_font: roboto_16, text_color: 0xDDDDEE, long_mode: DOT}
@@ -2335,7 +2335,7 @@ lvgl:
                               scrollbar_mode: "OFF"
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_add_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(printer_modal), true);'
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
@@ -2411,7 +2411,7 @@ lvgl:
                                 then:
                                   - lambda: |-
                                       id(confirm_action) = 0;
-                                      lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+                                      lv_obj_set_hidden(id(confirm_modal), true);
                               widgets:
                                 - label: {text: "Cancel", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
                           # Unlink confirm only, for an NTAG with data on this
@@ -2430,7 +2430,7 @@ lvgl:
                                 then:
                                   - lambda: |-
                                       id(confirm_action) = 0;
-                                      lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+                                      lv_obj_set_hidden(id(confirm_modal), true);
                                       bambuddy->unlink_and_erase_current_tag();
                               widgets:
                                 - label: {text: "Unlink + Erase", text_font: roboto_16, text_color: 0xFF8888, align: CENTER}
@@ -2448,12 +2448,12 @@ lvgl:
                                   - lambda: |-
                                       int a = id(confirm_action);
                                       id(confirm_action) = 0;
-                                      lv_obj_add_flag(id(confirm_modal), LV_OBJ_FLAG_HIDDEN);
+                                      lv_obj_set_hidden(id(confirm_modal), true);
                                       if (a == 1) {
                                         bambuddy->unlink_current_tag();
                                       } else if (a == 2) {
                                         bambuddy->clear_slot_assignment(id(modal_ams_id), id(modal_tray_slot));
-                                        lv_obj_add_flag(id(ams_modal_card), LV_OBJ_FLAG_HIDDEN);
+                                        lv_obj_set_hidden(id(ams_modal_card), true);
                                       } else if (a == 3) {
                                         id(restart_button).press();  // reboot the console
                                       } else if (a == 4) {
@@ -2791,7 +2791,7 @@ lvgl:
                               scrollbar_mode: "OFF"
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_add_flag(id(keypad_modal), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(keypad_modal), true);'
                               widgets:
                                 - label: {text: "Cancel", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
                     # ---- Right: 1-9, then backspace / 0 / Enter ----
@@ -3033,7 +3033,7 @@ lvgl:
                           then:
                             - lambda: |-
                                 bambuddy->cancel_link_location_tag();
-                                lv_obj_add_flag(id(location_link_modal), LV_OBJ_FLAG_HIDDEN);
+                                lv_obj_set_hidden(id(location_link_modal), true);
                         widgets:
                           # "Dismiss" rather than "Cancel" — this button also
                           # doubles as the acknowledge button for the "tag
@@ -3129,7 +3129,7 @@ lvgl:
                               scrollbar_mode: "OFF"
                               on_click:
                                 then:
-                                  - lambda: 'lv_obj_add_flag(id(plug_list_modal), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(plug_list_modal), true);'
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
@@ -3215,7 +3215,7 @@ lvgl:
                                       // Suppress the popup until awaiting_plate_clear is next observed
                                       // false — see the interval lambda in app.yaml.
                                       id(plate_clear_dismissed) = 1;
-                                      lv_obj_add_flag(id(plate_clear_popup), LV_OBJ_FLAG_HIDDEN);
+                                      lv_obj_set_hidden(id(plate_clear_popup), true);
                                       bambuddy->dismiss_plate_clear_popup();
                               widgets:
                                 - label: {text: "Discard", text_font: roboto_16, text_color: 0xE8F5E9, align: CENTER}
@@ -3232,7 +3232,7 @@ lvgl:
                                 then:
                                   - lambda: |-
                                       id(plate_clear_popup_open) = 0;
-                                      lv_obj_add_flag(id(plate_clear_popup), LV_OBJ_FLAG_HIDDEN);
+                                      lv_obj_set_hidden(id(plate_clear_popup), true);
                                       bambuddy->confirm_plate_cleared();
                               widgets:
                                 - label: {text: "Confirm", text_font: roboto_16, text_color: 0x1B5E20, align: CENTER}
@@ -3386,7 +3386,7 @@ lvgl:
                                       } else {
                                         bambuddy->request_power_plug();
                                         id(qs_close).execute();
-                                        lv_obj_clear_flag(id(plug_list_modal), LV_OBJ_FLAG_HIDDEN);
+                                        lv_obj_set_hidden(id(plug_list_modal), false);
                                       }
                               # plug_list_modal is declared later, so re-fetch
                               # first, then close the drawer the same
@@ -3397,7 +3397,7 @@ lvgl:
                                 then:
                                   - lambda: 'bambuddy->request_power_plug();'
                                   - script.execute: qs_close
-                                  - lambda: 'lv_obj_clear_flag(id(plug_list_modal), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(plug_list_modal), false);'
                               widgets:
                                 - label: {id: qs_plug_icon, text: "\U000F06A5", text_font: mdi_30, text_color: 0x666688}
                                 - label: {text: "Power", text_font: roboto_16, text_color: 0xDDDDEE}
@@ -3440,7 +3440,7 @@ lvgl:
                               on_long_press:
                                 then:
                                   - script.execute: qs_close
-                                  - lambda: 'lv_obj_clear_flag(id(printer_modal), LV_OBJ_FLAG_HIDDEN);'
+                                  - lambda: 'lv_obj_set_hidden(id(printer_modal), false);'
                               widgets:
                                 - label: {id: qs_printer_icon, text: "\U000F042B", text_font: mdi_30, text_color: 0x666688}
                                 - label: {text: "Printer", text_font: roboto_16, text_color: 0xDDDDEE}
@@ -3516,7 +3516,7 @@ lvgl:
                   on_click:
                     then:
                       - lambda: |-
-                          lv_obj_add_flag(id(wake_guard), LV_OBJ_FLAG_HIDDEN);
+                          lv_obj_set_hidden(id(wake_guard), true);
                           // Waking from Dim (not deep sleep): restore user-configured brightness.
                           // Deep-sleep wake is handled by the interval lambda (is_sleeping path).
                           if (!id(is_sleeping)) {
@@ -3535,4 +3535,4 @@ lvgl:
           id: display_backlight
           brightness: 20%
           transition_length: 2s
-      - lambda: "lv_obj_clear_flag(id(wake_guard), LV_OBJ_FLAG_HIDDEN);"
+      - lambda: "lv_obj_set_hidden(id(wake_guard), false);"

@@ -479,8 +479,9 @@ bool BambuddyNFCComponent::ntag_retry(const std::vector<uint8_t> &uid, const cha
                                       uint8_t page, Op op) {
   for (uint8_t attempt = 1; attempt <= NTAG_IO_ATTEMPTS; attempt++) {
     if (op()) {
-      if (attempt > 1)
+      if (attempt > 1) {
         ESP_LOGD(NFC_TAG, "NTAG %s of page %u succeeded on attempt %u", what, page, attempt);
+      }
       return true;
     }
     if (attempt == NTAG_IO_ATTEMPTS || !ntag_reselect(uid)) break;
@@ -1515,7 +1516,9 @@ void BambuddyNFCComponent::poll_once() {
         // console straight away, so anything set after the call would arrive
         // too late to be forwarded.
         // So does the NDEF read's format, for the same reason.
-        if (!ndef_fmt.empty()) ESP_LOGD(NFC_TAG, "NDEF format detected: %s", ndef_fmt.c_str());
+        if (!ndef_fmt.empty()) {
+          ESP_LOGD(NFC_TAG, "NDEF format detected: %s", ndef_fmt.c_str());
+        }
         api_->on_tag_scanned(uid_str, tray_uuid, (int)sak, tag_type,
                              tag_info.valid ? &tag_info : nullptr, ndef_fmt, &raw);
       }
