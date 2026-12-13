@@ -34,7 +34,10 @@ substitutions:
   # that need to change per console variant.
   screen_width: "800"
   screen_height: "480"
+  # 0 = landscape; 90 = portrait; 180 = inverted landscape;
+  # 270 = inverted portrait. Portrait also needs the UI layout adapted.
   screen_rotation: "0"
+  ui_refresh_interval: 200ms  # diagnostic run; shared console default is 400ms
 
 esphome:
   name: espoolbuddy-console-pandatouch

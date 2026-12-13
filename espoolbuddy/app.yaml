@@ -1,3 +1,6 @@
+substitutions:
+  ui_refresh_interval: 400ms  # entry-point YAMLs may override this
+
 esphome:
   # Remove (not just hide) Settings rows and quick-settings tiles for hardware
   # this device doesn't have, so the row below shifts up into the freed grid
@@ -36,7 +39,7 @@ esphome:
             bambuddy->set_clear_location_on_ams_load(id(clear_location_on_ams_load));
             bambuddy->set_chime_level(id(chime_level));
   # Weight-tab display + stable chime, run every main-loop iteration instead
-  # of the 400 ms interval below. console_http_scale_weight() (bambuddy_api)
+  # of the periodic UI interval below. console_http_scale_weight() (bambuddy_api)
   # writes a landed scale push into display_state_ immediately from the HTTP
   # server task, but that's a different task than this one — on_loop is what
   # lets the very next loop tick pick the change up and render it, instead of
@@ -227,7 +230,7 @@ script:
   # Status vs clock (they share one header slot). While a status message is
   # active (held ~6 s after it changes) show it scrolling and hide the clock;
   # otherwise show the clock. Run by the UI interval, and from on_loop as soon as
-  # a new status is set, so a button's feedback doesn't wait for the 400 ms tick.
+  # a new status is set, so a button's feedback doesn't wait for the UI tick.
   - id: render_status
     then:
       - lambda: |-
@@ -884,7 +887,7 @@ script:
             lv_label_set_text(id(modal_spoolid), "");
           }
           // Print Label (espoolbuddy/label_printer_m220.yaml): only for an assigned spool. The
-          // 400 ms interval keeps its text in step with the printer's status,
+          // periodic UI interval keeps its text in step with the printer's status,
           // in the small font: the status lines are too long for a third of the row.
           #ifdef USE_LABEL_PRINTER
           if (tr.spool_id > 0 && label_printer::global_label_printer != nullptr) {
@@ -1073,7 +1076,7 @@ script:
           lv_obj_set_hidden(id(nfc_picker_panel), true);
           if (id(keypad_mode) == 1) lv_obj_set_hidden(id(keypad_modal), true);
 
-  # UI refresh: renders DisplayState into the LVGL widgets. Runs every 400 ms
+  # UI refresh: renders DisplayState into the LVGL widgets. Runs periodically
   # from the interval below, and on demand (script.execute: ui_refresh) right
   # after a UI action changes state, so the screen reacts immediately instead
   # of on the next tick.
@@ -1229,7 +1232,7 @@ script:
           // doesn't also yank the user onto the NFC tab.
           // (The stable-weight chime moved to the on_loop trigger above, so
           // it fires the instant a stable push lands instead of on the next
-          // 400 ms tick.)
+          // periodic UI tick.)
           {
             static uint32_t prev_audio_scan_gen = 0;
             if (s.scan_chime_generation != prev_audio_scan_gen) {
@@ -1458,7 +1461,7 @@ script:
 
           // ---- Header clock (SNTP, on the internal RTC) ----
           // Only rewrite the label when the displayed minute, printer or clock
-          // format (Bambuddy's time_format) changes, so this 400 ms tick doesn't
+          // format (Bambuddy's time_format) changes, so this UI tick doesn't
           // repaint the header every cycle.
           {
             static int prev_clock_min = -2;
@@ -1498,7 +1501,7 @@ script:
 
           // (Scale tab weight/stable label + tare/calibrate button visibility
           // moved to the on_loop trigger above, so a landed push renders on
-          // the next loop tick instead of the next 400 ms interval tick.)
+          // the next loop tick instead of the next periodic UI tick.)
 
           // ---- AMS slot card: Print Label status (espoolbuddy/label_printer_m220.yaml) ----
           #ifdef USE_LABEL_PRINTER
@@ -3059,7 +3062,7 @@ script:
           }
 
 interval:
-  - interval: 400ms
+  - interval: ${ui_refresh_interval}
     then:
       - script.execute: ui_refresh
       - script.execute: render_status
