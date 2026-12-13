@@ -38,6 +38,11 @@ substitutions:
   # 270 = inverted portrait. Portrait also needs the UI layout adapted.
   screen_rotation: "0"
   ui_refresh_interval: 200ms  # diagnostic run; shared console default is 400ms
+  # Let dim/sleep fade gently while keeping touch and tag wakes responsive.
+  backlight_activity_fade_ms: "350"
+  backlight_sleep_fade_ms: "700"
+  backlight_wake_fade_ms: "450"
+  backlight_dim_fade_ms: "900"
 
 esphome:
   name: espoolbuddy-console-pandatouch
