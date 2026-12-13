@@ -10,6 +10,11 @@
 #     (I2C1: SDA=GPIO4, SCL=GPIO3). No free GPIO is left for its IRQ line, so
 #     the reader runs in polling mode. Without a PN532 attached the console
 #     still boots normally; NFC is just reported as not OK.
+#   - Scale: remote scale is the default. For a local scale, choose an HX711
+#     on USB-A D-/D+ (GPIO19/20) or an NAU7802 on the rear I2C port (P2,
+#     SDA=GPIO4, SCL=GPIO3), shared with the PN532. Enable one local sensor
+#     template and set bambuddy_api.scale to type: local with sensor:
+#     spool_weight. USB-A data is unavailable for USB while an HX711 uses it.
 #   - No speaker on Panda Touch. Unlike the console build, this file does not
 #     declare a speaker/rtttl/i2s_audio stack and does not pass speaker_id to
 #     bambuddy_api — the component gracefully no-ops the chime calls and the
@@ -106,11 +111,9 @@ packages:
     refresh: always
 
 logger:
-  # Global level must be DEBUG so the Bambuddy components can emit DEBUG (a
-  # per-tag level may only be RAISED above the global level, never lowered).
-  # The noisy framework tags are raised back to INFO to keep the log readable
-  # while still tracing all Bambuddy HTTP requests/responses and NFC detail.
-  # Change to DEBUG if required
+  # INFO keeps routine logs readable; DEBUG messages from Bambuddy and other
+  # components are excluded at this level, regardless of per-tag settings.
+  # Change the global level to DEBUG when tracing HTTP or NFC activity.
   level: INFO
   # Panda Touch's USB-C port goes through its CH340K bridge to UART0
   # (GPIO43/44). ESPHome otherwise defaults ESP32-S3 logging to the native
@@ -130,7 +133,7 @@ logger:
     mdns: INFO
     # ESP-IDF TLS/HTTP internals: expected errors when backend is temporarily
     # unreachable (select timeout, connection refused). Raising to WARN keeps
-    # the log clean without hiding our own bambuddy_* DEBUG traces.
+    # the log clean. Bambuddy DEBUG traces require global level: DEBUG.
     esp-tls: WARN
     transport_base: WARN
     HTTP_CLIENT: WARN
@@ -312,6 +315,58 @@ touchscreen:
       - script.execute: wake_backlight   # console bundle
 
 # ============================================================================
+# Optional local scale — HX711 on USB-A data pins or NAU7802 on rear I2C (P2)
+# The P2 connector supplies 3.3 V and GND for either ADC. Do not power an
+# HX711 from USB-A VBUS (5 V) when its data pins connect to the ESP32-S3.
+# Enable one template below and select type: local in bambuddy_api.scale.
+# Leave both templates commented for a remote scale: configured sensors still
+# consume firmware memory and run even when bambuddy_api.scale is remote.
+# ============================================================================
+# HX711 template: DOUT=USB-A D- (GPIO19), CLK=USB-A D+ (GPIO20).
+# Keep the sensor value linear; the Scale tab stores tare and final calibration.
+# sensor:
+#   - platform: hx711
+#     name: "Load cell raw"
+#     id: spool_weight
+#     entity_category: diagnostic
+#     dout_pin: GPIO19  # USB-A D-
+#     clk_pin: GPIO20   # USB-A D+
+#     gain: 128
+#     update_interval: 200ms
+#     accuracy_decimals: 1
+#     filters:
+#       - median: {window_size: 5, send_every: 1}
+#       - sliding_window_moving_average: {window_size: 10, send_every: 2}
+#       # Change to -1 if raw values decrease when weight is added.
+#       - multiply: 1
+#       # Replace this coarse counts-to-grams mapping for your load cell.
+#       - calibrate_linear: [0 -> 0, 1000000 -> 1000]
+#       - delta: 0.3
+
+# NAU7802 template: connect SDA/SCL to P2, alongside the PN532.
+# It shares the rear I2C port with the PN532 (different addresses: 0x2A and
+# 0x24). Keep only one sensor with id spool_weight. Check polarity and the
+# coarse counts-to-grams mapping against your load cell.
+#
+# sensor:
+#   - platform: nau7802
+#     name: "Load cell raw"
+#     id: spool_weight
+#     entity_category: diagnostic
+#     i2c_id: nfc_i2c
+#     address: 0x2A
+#     gain: 128
+#     samples_per_second: 10
+#     update_interval: 200ms
+#     filters:
+#       - median: {window_size: 5, send_every: 1}
+#       - sliding_window_moving_average: {window_size: 10, send_every: 2}
+#       # Use -1 only if the raw value falls when weight is added.
+#       - multiply: -1
+#       - calibrate_linear: [0 -> 0, 1000000 -> 1000]
+#       - delta: 0.3
+
+# ============================================================================
 # BambuddyAPI — No speaker on Panda Touch, so speaker_id is omitted
 # ============================================================================
 bambuddy_api:
@@ -322,7 +377,12 @@ bambuddy_api:
   backlight_id: display_backlight             # id of the `light:` below — dimmed/turned off by the sleep state machine
   scale:
     type: remote                # weight pushed by a separate scale device (espoolbuddy_scale.yaml)
-    # timeout: 10s              # no push for this long → "No scale connected" (default: 10s)
+    timeout: 10s                # no push for this long → "No scale connected" (default: 10s)
+    # For a local HX711 or NAU7802, replace the two lines above with:
+    # type: local
+    # sensor: spool_weight
+    # stable_after: 1500ms
+    # timeout: 5s               # no local reading for this long → "No scale connected"
   heartbeat_interval: 10        # seconds — tag scan triggers an extra immediate heartbeat
   # heartbeat_fail_threshold: 3   # consecutive failed heartbeats before cloud/WiFi icons go red (default: 3)
   printer_poll_interval: 15     # seconds between AMS/printer status polls to Bambuddy
