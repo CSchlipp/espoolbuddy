@@ -37,7 +37,11 @@ substitutions:
   # 0 = landscape; 90 = portrait; 180 = inverted landscape;
   # 270 = inverted portrait. Portrait also needs the UI layout adapted.
   screen_rotation: "0"
-  ui_refresh_interval: 200ms  # diagnostic run; shared console default is 400ms
+  # UI tests: 150 ms ran toaster stress at 14.5, 16, 18, and 28 MHz without
+  # a watchdog reset. At 14.5 MHz LVGL used 21.7 s per 30 s, peak 264 ms;
+  # 28 MHz used 22.9-23.4 s per 30 s, with 450-570 ms peaks.
+  # Shared console default: 400 ms.
+  ui_refresh_interval: 150ms
   # Let dim/sleep fade gently while keeping touch and tag wakes responsive.
   backlight_activity_fade_ms: "350"
   backlight_sleep_fade_ms: "700"
@@ -305,6 +309,9 @@ display:
       height: ${screen_height}
     de_pin: GPIO38
     pclk_pin: GPIO5
+    # Panda Touch baseline: 14.5 MHz. In clock tests, 15-28 MHz displayed
+    # normally; 14 MHz cycled white/red/green/blue, while 34 MHz showed
+    # artifacts and hit the watchdog.
     pclk_frequency: 14.5MHz
     hsync_pulse_width: 4
     hsync_back_porch: 8
