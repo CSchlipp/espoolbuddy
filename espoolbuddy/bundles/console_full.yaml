@@ -44,7 +44,7 @@ script:
       - lambda: |-
           id(display_backlight).turn_on()
             .set_brightness(id(backlight_brightness_pct) / 100.0f)
-            .set_transition_length(0).perform();
+            .set_transition_length(${backlight_activity_fade_ms}).perform();
 
 button:
   - platform: template

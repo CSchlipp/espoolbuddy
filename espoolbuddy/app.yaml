@@ -1,3 +1,10 @@
+substitutions:
+  ui_refresh_interval: 400ms  # entry-point YAMLs may override this
+  backlight_activity_fade_ms: "0"   # touch, NFC, weight, and notification wake
+  backlight_sleep_fade_ms: "800"  # entering sleep
+  backlight_wake_fade_ms: "150"   # leaving sleep or dim
+  backlight_dim_fade_ms: "2000"  # idle dim
+
 esphome:
   # Remove (not just hide) Settings rows and quick-settings tiles for hardware
   # this device doesn't have, so the row below shifts up into the freed grid
@@ -36,7 +43,7 @@ esphome:
             bambuddy->set_clear_location_on_ams_load(id(clear_location_on_ams_load));
             bambuddy->set_chime_level(id(chime_level));
   # Weight-tab display + stable chime, run every main-loop iteration instead
-  # of the 400 ms interval below. console_http_scale_weight() (bambuddy_api)
+  # of the periodic UI interval below. console_http_scale_weight() (bambuddy_api)
   # writes a landed scale push into display_state_ immediately from the HTTP
   # server task, but that's a different task than this one — on_loop is what
   # lets the very next loop tick pick the change up and render it, instead of
@@ -227,7 +234,7 @@ script:
   # Status vs clock (they share one header slot). While a status message is
   # active (held ~6 s after it changes) show it scrolling and hide the clock;
   # otherwise show the clock. Run by the UI interval, and from on_loop as soon as
-  # a new status is set, so a button's feedback doesn't wait for the 400 ms tick.
+  # a new status is set, so a button's feedback doesn't wait for the UI tick.
   - id: render_status
     then:
       - lambda: |-
@@ -884,7 +891,7 @@ script:
             lv_label_set_text(id(modal_spoolid), "");
           }
           // Print Label (espoolbuddy/label_printer_m220.yaml): only for an assigned spool. The
-          // 400 ms interval keeps its text in step with the printer's status,
+          // periodic UI interval keeps its text in step with the printer's status,
           // in the small font: the status lines are too long for a third of the row.
           #ifdef USE_LABEL_PRINTER
           if (tr.spool_id > 0 && label_printer::global_label_printer != nullptr) {
@@ -1073,7 +1080,7 @@ script:
           lv_obj_set_hidden(id(nfc_picker_panel), true);
           if (id(keypad_mode) == 1) lv_obj_set_hidden(id(keypad_modal), true);
 
-  # UI refresh: renders DisplayState into the LVGL widgets. Runs every 400 ms
+  # UI refresh: renders DisplayState into the LVGL widgets. Runs periodically
   # from the interval below, and on demand (script.execute: ui_refresh) right
   # after a UI action changes state, so the screen reacts immediately instead
   # of on the next tick.
@@ -1176,7 +1183,7 @@ script:
           bool new_scan = s.scan_chime_generation != prev_wake_scan_gen;
           prev_wake_scan_gen = s.scan_chime_generation;
           if (new_scan || (nfc_present && (!prev_nfc_present || s.last_tag_uid != prev_bl_uid))) {
-            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(0).perform();
+            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(${backlight_activity_fade_ms}).perform();
             lv_disp_trig_activity(NULL);  // count a tag scan as activity so it wakes deep sleep
           }
           prev_nfc_present = nfc_present;
@@ -1193,7 +1200,7 @@ script:
           static float bl_weight_baseline = 1e9f;  // first tick: adopts current weight
           if (s.weight_grams < bl_weight_baseline) bl_weight_baseline = s.weight_grams;
           if (s.scale_ok && s.weight_grams - bl_weight_baseline >= 5.0f) {
-            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(0).perform();
+            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(${backlight_activity_fade_ms}).perform();
             lv_disp_trig_activity(NULL);
             // Weight-placement is not a touch: hide the guard so the user can
             // interact immediately after the screen wakes from a spool drop.
@@ -1215,7 +1222,7 @@ script:
           // touch — no accidental-tap risk to guard against.
           if (s.awaiting_plate_clear
               && !id(plate_clear_popup_open) && !id(plate_clear_dismissed)) {
-            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(0).perform();
+            id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(${backlight_activity_fade_ms}).perform();
             lv_disp_trig_activity(NULL);
             lv_obj_set_hidden(id(wake_guard), true);
           }
@@ -1229,7 +1236,7 @@ script:
           // doesn't also yank the user onto the NFC tab.
           // (The stable-weight chime moved to the on_loop trigger above, so
           // it fires the instant a stable push lands instead of on the next
-          // 400 ms tick.)
+          // periodic UI tick.)
           {
             static uint32_t prev_audio_scan_gen = 0;
             if (s.scan_chime_generation != prev_audio_scan_gen) {
@@ -1264,7 +1271,7 @@ script:
                 // also press a button underneath).
                 lv_obj_set_hidden(id(wake_guard), false);
                 id(qs_close).execute();
-                id(display_backlight).turn_on().set_brightness(0.0f).set_transition_length(800).perform();
+                id(display_backlight).turn_on().set_brightness(0.0f).set_transition_length(${backlight_sleep_fade_ms}).perform();
                 // Defer WiFi-off + PM configure by 300 ms so the power_state
                 // "Sleep" publish (below) has time to flush to HA over TCP first.
                 id(sleep_wifi_off).execute();
@@ -1286,7 +1293,7 @@ script:
                 bambuddy->set_low_power(false);
                 bambuddy->set_nfc_scan_enabled(true);  // resume normal full-rate scanning
                 bambuddy->set_nfc_low_power(false);
-                id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(150).perform();
+                id(display_backlight).turn_on().set_brightness(id(backlight_brightness_pct) / 100.0f).set_transition_length(${backlight_wake_fade_ms}).perform();
               }
             }
             // Power-state diagnostic → HA (published on change). Three tiers that
@@ -1458,7 +1465,7 @@ script:
 
           // ---- Header clock (SNTP, on the internal RTC) ----
           // Only rewrite the label when the displayed minute, printer or clock
-          // format (Bambuddy's time_format) changes, so this 400 ms tick doesn't
+          // format (Bambuddy's time_format) changes, so this UI tick doesn't
           // repaint the header every cycle.
           {
             static int prev_clock_min = -2;
@@ -1498,7 +1505,7 @@ script:
 
           // (Scale tab weight/stable label + tare/calibrate button visibility
           // moved to the on_loop trigger above, so a landed push renders on
-          // the next loop tick instead of the next 400 ms interval tick.)
+          // the next loop tick instead of the next periodic UI tick.)
 
           // ---- AMS slot card: Print Label status (espoolbuddy/label_printer_m220.yaml) ----
           #ifdef USE_LABEL_PRINTER
@@ -3059,7 +3066,7 @@ script:
           }
 
 interval:
-  - interval: 400ms
+  - interval: ${ui_refresh_interval}
     then:
       - script.execute: ui_refresh
       - script.execute: render_status
