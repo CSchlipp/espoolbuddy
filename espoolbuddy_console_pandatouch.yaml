@@ -54,6 +54,27 @@ esphome:
     - priority: 600
       then:
         - logger.log: "SpoolBuddy booting..."
+    # The RGB panel is ready at 600; LVGL starts at 400. Draw straight into
+    # its framebuffer now, so the logo is visible during LVGL setup/rendering.
+    # LVGL's first screen draw replaces it without a fixed boot delay.
+    - priority: 550
+      then:
+        - lambda: |-
+            // RGB565 #12121A in the panel's big-endian byte order. Draw one
+            // row at a time to avoid allocating a second 800x480 framebuffer.
+            uint8_t background[${screen_width} * 2];
+            for (size_t i = 0; i < sizeof(background); i += 2) {
+              background[i] = 0x10;
+              background[i + 1] = 0x83;
+            }
+            auto *display = id(main_display);
+            for (int y = 0; y < display->get_height(); ++y) {
+              display->draw_pixels_at(0, y, display->get_width(), 1, background,
+                                      esphome::display::COLOR_BITNESS_565, true);
+            }
+            auto *logo = id(pandatouch_boot_logo);
+            display->image((display->get_width() - logo->get_width()) / 2,
+                           (display->get_height() - logo->get_height()) / 2 - 38, logo);
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -146,6 +167,15 @@ logger:
     transport_base: WARN
     HTTP_CLIENT: WARN
 
+# Only this entry point embeds the boot artwork in its firmware.
+image:
+  - platform: file
+    file: espoolbuddy/images/pandatouch_boot.svg
+    id: pandatouch_boot_logo
+    type: RGB565
+    byte_order: BIG_ENDIAN  # matches main_display's direct RGB565 draw path
+    transparency: opaque
+
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
@@ -230,6 +260,7 @@ i2c:
 # ============================================================================
 bambuddy_nfc:
   id: nfc_reader
+  setup_priority: 500  # initialize after the 550-priority boot logo, before LVGL at 400
   api_id: bambuddy     # id of the bambuddy_api: component below (required link)
   interface: i2c
   i2c_id: nfc_i2c
