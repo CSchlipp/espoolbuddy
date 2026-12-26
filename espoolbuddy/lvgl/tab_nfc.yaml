@@ -183,8 +183,9 @@ obj:
                           border_width: 0
                           radius: 2
                           scrollbar_mode: "OFF"
-          # ---- Spool ID — small, top-right ----
-          - label: {id: nfc_spoolid, x: -4, y: 94, width: 76, height: 16, text: "", text_font: roboto_12, text_color: 0x777799, text_align: RIGHT, align: TOP_RIGHT}
+          # ---- Spool ID — right edge, below the TTL and above the material
+          #      row, so a long material name can't run into it ----
+          - label: {id: nfc_spoolid, x: -8, y: 60, width: 84, height: 24, text: "", text_font: roboto_20, text_color: 0xDDDDEE, text_align: RIGHT, align: TOP_RIGHT}
           # TTL countdown — shown while auto-assign is pending
           - label:
               id: nfc_ttl
