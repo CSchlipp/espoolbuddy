@@ -5587,6 +5587,21 @@ void BambuddyAPIComponent::unlink_location_tag(int location_id) {
   enqueue_job(job);
 }
 
+void BambuddyAPIComponent::set_spool_location(int spool_id, int location_id) {
+  if (spool_id <= 0) return;
+  std::string name;
+  lock_state();
+  for (const auto &loc : display_state_.storage_locations)
+    if (loc.id == location_id) name = loc.name;
+  unlock_state();
+  HttpJob job;
+  job.kind = HttpJob::SET_SPOOL_LOCATION;
+  job.i1   = spool_id;
+  job.i2   = location_id;
+  enqueue_job(job);
+  set_status(location_id > 0 ? "Assigned to " + name : "Location cleared");
+}
+
 void BambuddyAPIComponent::request_power_plug() {
   HttpJob job;
   job.kind = HttpJob::FETCH_POWER_PLUG;

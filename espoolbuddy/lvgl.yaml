@@ -3133,6 +3133,93 @@ lvgl:
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
+              # ================ LOCATION PICKER ===============================
+              # Opened from the location badge on the NFC spool view
+              # (location_pick_open in app.yaml) for the spool shown. Rows are
+              # built at runtime by render_location_pick (app.yaml). Backdrop
+              # and card as plug_list_modal above.
+              - obj:
+                  id: location_pick_modal
+                  width: 100%
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  radius: 0
+                  pad_all: 0
+                  scrollbar_mode: "OFF"
+                  scrollable: false
+                  hidden: true
+                  widgets:
+                    - obj:
+                        width: 85%
+                        height: 92%
+                        align: CENTER
+                        bg_color: 0x1A1A2C
+                        bg_opa: COVER
+                        border_color: 0x8585B8
+                        border_width: 2
+                        border_opa: COVER
+                        radius: 12
+                        pad_left: 16
+                        pad_right: 16
+                        pad_top: 10
+                        pad_bottom: 12
+                        scrollbar_mode: "OFF"
+                        scrollable: false
+                        shadow_width: 16
+                        shadow_offset_x: 0
+                        shadow_offset_y: 6
+                        shadow_spread: 2
+                        shadow_color: 0x000000
+                        shadow_opa: COVER
+                        layout:
+                          type: flex
+                          flex_flow: column
+                          pad_row: 6
+                        widgets:
+                          - label:
+                              width: 100%
+                              text: "Storage Location"
+                              text_font: roboto_20
+                              text_color: 0x7BB4FF
+                              text_align: CENTER
+                          - label:
+                              id: location_pick_sub
+                              width: 100%
+                              text: ""
+                              text_font: roboto_12
+                              text_color: 0xAAAACC
+                              text_align: CENTER
+                              long_mode: DOT
+                          - obj:
+                              id: location_pick_rows
+                              width: 100%
+                              flex_grow: 1
+                              bg_opa: TRANSP
+                              border_width: 0
+                              pad_all: 0
+                              pad_right: 8  # room for the scrollbar
+                              scrollbar_mode: "AUTO"
+                              layout:
+                                type: flex
+                                flex_flow: column
+                                pad_row: 6
+                              widgets: []
+                          - button:
+                              id: location_pick_cancel_btn
+                              width: 100%
+                              height: 40
+                              bg_color: 0x1E2040
+                              border_color: 0x8585B8
+                              border_width: 2
+                              radius: 6
+                              scrollbar_mode: "OFF"
+                              on_click:
+                                then:
+                                  - lambda: 'lv_obj_set_hidden(id(location_pick_modal), true);'
+                              widgets:
+                                - label: {text: "Cancel", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
+
               # ================ PLATE CLEAR POPUP =============================
               # Almost-full-screen confirmation shown when the backend reports
               # awaiting_plate_clear, which is only ever true while Bambuddy's

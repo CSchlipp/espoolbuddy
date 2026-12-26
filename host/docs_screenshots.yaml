@@ -101,6 +101,12 @@ esphome:
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: location}
 
+        # Location badge → location picker (full UI only)
+        - lambda: 'lv_obj_send_event(id(nfc_location_badge), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: location-picker}
+        - lambda: 'lv_obj_send_event(id(location_pick_cancel_btn), LV_EVENT_CLICKED, nullptr);'
+
         # Tag chip → tag menu → Unlink → confirm (cancelled)
         - lambda: 'lv_obj_send_event(id(nfc_tag_chip), LV_EVENT_CLICKED, nullptr);'
         - delay: 500ms

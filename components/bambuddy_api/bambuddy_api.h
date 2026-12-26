@@ -715,6 +715,10 @@ class BambuddyAPIComponent : public Component {
   void cancel_link_location_tag();
   // Clear a location's linked tag (PATCH identifier:"").
   void unlink_location_tag(int location_id);
+  // Move a spool to a storage location (the location picker), or clear its
+  // location with location_id 0. Enqueues SET_SPOOL_LOCATION, the same job a
+  // location-tag scan uses.
+  void set_spool_location(int spool_id, int location_id);
 
   // ---- Smart plugs ----
   // Fetch the plug list, filter it down to `plugs` (every plug assigned to

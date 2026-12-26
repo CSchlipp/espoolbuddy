@@ -69,7 +69,12 @@ through every screen.
   scanned, or just removed from an AMS slot) assigns the spool to that
   location in Bambuddy; scanning it with nothing staged just shows a brief
   confirmation. A spool's current storage location, if any, shows as a
-  purple badge next to its icon on the NFC detail view. By default, loading
+  purple badge next to its icon on the NFC detail view. Tap the badge to
+  pick another location from a list, or **None** to clear it; a spool
+  without a location shows a faint **Set location** badge instead. If names
+  use ` / ` between levels (`Garage / Shelf 2 / Row 1`), a name too long for
+  the badge drops its leading levels. Locations are created and renamed in
+  Bambuddy. By default, loading
   a spool into an AMS slot also clears its storage location automatically
   (Bambuddy itself does not do this) — turn this off in Settings → Features
   → **Clear Location on AMS Load** if you'd rather it was left as-is.
@@ -84,6 +89,7 @@ through every screen.
   not use yet.
 
   <img src="images/ui/full/location.png" alt="Spool view with a purple Shelf A badge and Assigned to Shelf A in the header" width="360">
+  <img src="images/ui/full/location-picker.png" alt="Storage Location list for spool #39: None, then each location with its spool count, Shelf A outlined as the current one" width="360">
   <img src="images/ui/full/settings-storage.png" alt="Settings → Storage Locations: each location with its spool count and a Scan to Link or Unlink button" width="360">
 
 - **Unknown tag → create a spool entry**: scanning a tag with no matching
