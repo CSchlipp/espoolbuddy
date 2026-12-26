@@ -5,8 +5,9 @@
 // str_sprintf(); helpers.h stopped including it in ESPHome 2026.11
 #include "esphome/core/alloc_helpers.h"
 
-// mbedTLS HMAC-SHA256 (available in ESP-IDF)
-#include "mbedtls/md.h"
+// ESPHome's HMAC-SHA256: mbedTLS on ESP-IDF 5, PSA Crypto on ESP-IDF 6, which
+// no longer has mbedtls_md_hmac()
+#include "esphome/components/hmac_sha256/hmac_sha256.h"
 
 #include <cstring>
 #include <algorithm>
@@ -26,15 +27,17 @@ static std::string uid_to_hex(const std::vector<uint8_t> &uid) {
 }
 
 // ============================================================================
-// SHA-256 / HMAC-SHA256 wrappers (using mbedTLS)
+// HMAC-SHA256 wrapper
 // ============================================================================
 
 void BambuddyNFCComponent::hmac_sha256(const uint8_t *key, size_t key_len,
                                         const uint8_t *data, size_t data_len,
                                         uint8_t out[32]) {
-  const mbedtls_md_info_t *md_info =
-      mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-  mbedtls_md_hmac(md_info, key, key_len, data, data_len, out);
+  esphome::hmac_sha256::HmacSHA256 hmac;
+  hmac.init(key, key_len);
+  hmac.add(data, data_len);
+  hmac.calculate();
+  hmac.get_bytes(out);
 }
 
 /**
