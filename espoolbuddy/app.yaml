@@ -114,14 +114,18 @@ globals:
     initial_value: '-1'
   - id: confirm_action       # pending action for confirm_modal: 0=none 1=unlink tag
     type: int                # 2=clear assignment 3=reboot 4=unlink storage location
-    restore_value: no        # 5=overwrite the tag's data with the spool
+    restore_value: no        # 5=overwrite the tag's data with the spool 6=replace a location's tag
     initial_value: '0'
-  - id: confirm_scan_gen     # nfc_scan_generation when confirm_action=5 was asked:
-    type: uint32_t           # the overwrite only goes ahead for that same scan
+  - id: confirm_scan_gen     # nfc_scan_generation when confirm_action=5 or 6 was asked:
+    type: uint32_t           # it only goes ahead for that same scan
     restore_value: no
     initial_value: '0'
-  - id: confirm_location_id  # storage location id targeted by confirm_action=4
+  - id: confirm_location_id  # storage location id targeted by confirm_action=4 or 6
     type: int
+    restore_value: no
+    initial_value: '0'
+  - id: location_pick_scan   # link mode of the location picker: nfc_scan_generation of the
+    type: uint32_t           # unlinked tag it links, 0 when it moves location_pick_spool
     restore_value: no
     initial_value: '0'
   - id: location_pick_spool  # spool the location picker (location_pick_modal) is open for
@@ -621,19 +625,40 @@ script:
           auto s = bambuddy->snapshot();
           const auto &fi = s.current_filament;
           if (!s.spool_selected || fi.spool_id <= 0) return;
+          id(location_pick_scan)    = 0;
           id(location_pick_spool)   = fi.spool_id;
           id(location_pick_current) = fi.storage_location;
           std::string sub = "Spool #" + std::to_string(fi.spool_id);
           if (!fi.material_type.empty()) sub += " \u00B7 " + fi.material_type;
           if (!fi.color_name.empty()) sub += " \u00B7 " + fi.color_name;
+          lv_label_set_text(id(location_pick_title), "Storage Location");
           lv_label_set_text(id(location_pick_sub), sub.c_str());
           bambuddy->request_storage_locations();  // a changed list re-renders the rows
           lv_obj_set_hidden(id(location_pick_modal), false);
           id(render_location_pick).execute();
 
+  # The same picker in link mode, from "Link to Location" on the unlinked-tag
+  # panel: the row tapped gets the tag shown.
+  - id: location_link_pick_open
+    then:
+      - lambda: |-
+          auto s = bambuddy->snapshot();
+          if (s.spool_selected || s.last_tag_uid.empty()) return;
+          id(location_pick_scan)    = s.nfc_scan_generation;
+          id(location_pick_spool)   = 0;
+          id(location_pick_current) = "";
+          lv_label_set_text(id(location_pick_title), "Link Tag to Location");
+          lv_label_set_text(id(location_pick_sub), ("UID " + s.last_tag_uid).c_str());
+          bambuddy->request_storage_locations();
+          lv_obj_set_hidden(id(location_pick_modal), false);
+          id(render_location_pick).execute();
+          lv_obj_scroll_to_y(id(location_pick_rows), 0, LV_ANIM_OFF);
+
   # Rows of the location picker: "None", then every location by name, the
   # spool's current one outlined and scrolled into view. Built at runtime for the same reason as
   # render_storage_locations above. Tapping a row moves the spool and closes.
+  # In link mode there is no "None", a location that has a tag says so, and
+  # replacing that tag is confirmed first (confirm_action 6).
   - id: render_location_pick
     then:
       - lambda: |-
@@ -674,16 +699,34 @@ script:
               lv_obj_set_hidden(id(location_pick_modal), true);
               // The spool may have changed since the last interval tick.
               auto s = bambuddy->snapshot();
+              if (id(location_pick_scan) != 0) {
+                if (s.spool_selected || s.nfc_scan_generation != id(location_pick_scan)) return;
+                for (const auto &l : s.storage_locations) {
+                  if (l.id != picked || l.identifier.empty()) continue;
+                  id(confirm_location_id) = picked;
+                  id(confirm_scan_gen)    = s.nfc_scan_generation;
+                  id(confirm_open).execute(6, "\"" + l.name + "\" already has a tag. Replace it with this one?",
+                                           std::string("Replace"));
+                  return;
+                }
+                bambuddy->link_scanned_tag_to_location(picked);
+                id(nfc_unlinked_dismissed) = 1;  // dealt with: leave the unlinked panel
+                return;
+              }
               if (!s.spool_selected || s.current_filament.spool_id != id(location_pick_spool)) return;
               bambuddy->set_spool_location(id(location_pick_spool), picked);
             }, LV_EVENT_CLICKED, (void*)(intptr_t) loc_id);
           };
           const std::string &cur = id(location_pick_current);
-          add_row(0, "None", "", cur.empty());
+          const bool link = id(location_pick_scan) != 0;
+          if (!link) add_row(0, "None", "", cur.empty());
           for (const auto &loc : locs) {
             char sub[24];
             snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
-            add_row(loc.id, loc.name.c_str(), sub, loc.name == cur);
+            if (link)
+              add_row(loc.id, loc.name.c_str(), loc.identifier.empty() ? "" : "Has a tag", false);
+            else
+              add_row(loc.id, loc.name.c_str(), sub, loc.name == cur);
           }
           if (current_row != nullptr) {
             lv_obj_update_layout(parent);
@@ -1209,7 +1252,7 @@ script:
               id(nfc_weight_popup_open) = 0;
               lv_obj_set_hidden(id(nfc_weight_popup), true);
             }
-            if (id(confirm_action) == 1 || id(confirm_action) == 5) {
+            if (id(confirm_action) == 1 || id(confirm_action) == 5 || id(confirm_action) == 6) {
               id(confirm_action) = 0;
               lv_obj_set_hidden(id(confirm_modal), true);
             }
@@ -1948,6 +1991,14 @@ script:
                 lv_obj_set_style_text_color(id(nfc_unlinked_info), lv_color_hex(0x8585B8), LV_PART_MAIN);
               }
               lv_obj_set_style_img_recolor(id(nfc_unlinked_spool_fill), lv_color_hex(tint), LV_PART_MAIN);
+              // "Link to Location": only with locations to pick from, and not
+              // for a tag that carries filament data, which is a spool's.
+              {
+                const std::string &fmt = s.current_filament.tag_format;
+                const bool offer = !s.storage_locations.empty() && !tf.valid &&
+                                   fmt != "bambu_lab" && fmt != "open_tag_3d";
+                lv_obj_set_hidden(id(btn_link_location), !offer);
+              }
               // Title names the tag type.  Anything that is neither Bambu Lab
               // nor OpenTag3D counts as a plain NFC tag (e.g. a blank NTAG,
               // whose tag_format stays empty).
@@ -1989,7 +2040,7 @@ script:
             lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
             id(close_picker).execute();
             id(tag_menu_close).execute();  // the spool it was opened for is gone
-            if (id(confirm_action) == 5) {  // so is the tag an overwrite was asked for
+            if (id(confirm_action) == 5 || id(confirm_action) == 6) {  // so is the tag it asked about
               id(confirm_action) = 0;
               lv_obj_set_hidden(id(confirm_modal), true);
             }
@@ -2112,11 +2163,15 @@ script:
 
           // ---- Location picker: only good for the spool it was opened for,
           // where that spool was then. A new scan, a timeout, or a location
-          // tag scanned meanwhile closes it. ----
-          if (!lv_obj_is_hidden(id(location_pick_modal)) &&
-              (!s.spool_selected || s.current_filament.spool_id != id(location_pick_spool) ||
-               s.current_filament.storage_location != id(location_pick_current)))
-            lv_obj_set_hidden(id(location_pick_modal), true);
+          // tag scanned meanwhile closes it. In link mode: only for that scan. ----
+          if (!lv_obj_is_hidden(id(location_pick_modal))) {
+            const bool stale = id(location_pick_scan) != 0
+                ? (s.spool_selected || s.nfc_scan_generation != id(location_pick_scan) ||
+                   s.nfc_state != bambuddy_api::NFCTagState::PRESENT)
+                : (!s.spool_selected || s.current_filament.spool_id != id(location_pick_spool) ||
+                   s.current_filament.storage_location != id(location_pick_current));
+            if (stale) lv_obj_set_hidden(id(location_pick_modal), true);
+          }
 
           // "Link mode" popup. A conflict (this tag already linked
           // elsewhere — on_tag_scanned refused to link it) takes over the

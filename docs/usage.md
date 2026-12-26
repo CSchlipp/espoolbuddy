@@ -65,7 +65,11 @@ through every screen.
   location — or already linked to a spool — is refused, with that same
   popup instead naming what it's linked to, rather than silently ending up
   claimed by two things at once; unlink it there first if you want to move
-  it. Once linked, scanning that tag while a spool is staged (freshly
+  it. You can also start from the tag: scan a new one and tap **Link to
+  Location** on the unlinked-tag panel, then pick the location. It is offered
+  when Bambuddy has locations and the tag carries no filament data; a
+  location that already has a tag asks before replacing it. Once linked,
+  scanning that tag while a spool is staged (freshly
   scanned, or just removed from an AMS slot) assigns the spool to that
   location in Bambuddy; scanning it with nothing staged just shows a brief
   confirmation. A spool's current storage location, if any, shows as a
@@ -90,6 +94,7 @@ through every screen.
 
   <img src="images/ui/full/location.png" alt="Spool view with a purple Shelf A badge and Assigned to Shelf A in the header" width="360">
   <img src="images/ui/full/location-picker.png" alt="Storage Location list for spool #39: None, then each location with its spool count, Shelf A outlined as the current one" width="360">
+  <img src="images/ui/full/location-link.png" alt="Link Tag to Location list for a new tag: each location, with Has a tag next to Shelf A" width="360">
   <img src="images/ui/full/settings-storage.png" alt="Settings → Storage Locations: each location with its spool count and a Scan to Link or Unlink button" width="360">
 
 - **Unknown tag → create a spool entry**: scanning a tag with no matching

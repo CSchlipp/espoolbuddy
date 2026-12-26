@@ -783,6 +783,23 @@ obj:
                             lv_obj_set_hidden(id(nfc_picker_panel), false);
                     widgets:
                       - label: {text: "Assign Spool", text_font: roboto_12, text_color: 0x4CAF50, align: CENTER}
+                # Shown for a tag without filament data when Bambuddy has
+                # locations (interval lambda in app.yaml).
+                - button:
+                    id: btn_link_location
+                    flex_grow: 1
+                    height: 44
+                    bg_color: 0x21152E
+                    border_color: 0x9B6BD0
+                    border_width: 2
+                    radius: 6
+                    scrollbar_mode: "OFF"
+                    hidden: true
+                    on_click:
+                      then:
+                        - script.execute: location_link_pick_open
+                    widgets:
+                      - label: {text: "Link to Location", text_font: roboto_12, text_color: 0xC9A6F0, align: CENTER}
                 - button:
                     id: btn_nfc_discard_unlinked
                     flex_grow: 1

@@ -2343,7 +2343,8 @@ lvgl:
               # Reusable confirmation for destructive actions. confirm_action
               # (global) selects what runs on confirm: 1=unlink tag, 2=clear
               # assignment, 3=reboot, 4=unlink storage location (target id in
-              # confirm_location_id). Declared before the wake guard so it
+              # confirm_location_id), 5=overwrite the tag's data, 6=replace
+              # that location's tag with the one shown. Declared before the wake guard so it
               # overlays the AMS detail modal (clear assignment is triggered
               # from inside it).
               - obj:
@@ -2469,6 +2470,12 @@ lvgl:
                                              s.tag_write_stage == TagWriteStage::DONE ||
                                              s.tag_write_stage == TagWriteStage::FAILED))
                                           bambuddy->request_tag_write();
+                                      } else if (a == 6) {
+                                        auto s = bambuddy->snapshot();
+                                        if (s.nfc_scan_generation == id(confirm_scan_gen) && !s.spool_selected) {
+                                          bambuddy->link_scanned_tag_to_location(id(confirm_location_id));
+                                          id(nfc_unlinked_dismissed) = 1;
+                                        }
                                       }
                               widgets:
                                 - label: {id: confirm_ok_lbl, text: "Confirm", text_font: roboto_16, text_color: 0xFF8888, align: CENTER}
@@ -3135,7 +3142,9 @@ lvgl:
 
               # ================ LOCATION PICKER ===============================
               # Opened from the location badge on the NFC spool view
-              # (location_pick_open in app.yaml) for the spool shown. Rows are
+              # (location_pick_open in app.yaml) for the spool shown, or from
+              # "Link to Location" on the unlinked-tag panel
+              # (location_link_pick_open) for the tag shown. Rows are
               # built at runtime by render_location_pick (app.yaml). Backdrop
               # and card as plug_list_modal above.
               - obj:
@@ -3178,6 +3187,7 @@ lvgl:
                           pad_row: 6
                         widgets:
                           - label:
+                              id: location_pick_title
                               width: 100%
                               text: "Storage Location"
                               text_font: roboto_20
