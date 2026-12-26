@@ -18,7 +18,7 @@ MULTI_CONF = False
 # No DEPENDENCIES: which bus is needed depends on `interface:`. A missing
 # spi:/i2c: bus is still reported at validation time, by the bus schema's
 # spi_id/i2c_id reference.
-AUTO_LOAD = []
+AUTO_LOAD = ["hmac_sha256"]
 
 bambuddy_nfc_ns = cg.esphome_ns.namespace("bambuddy_nfc")
 BambuddyNFCComponent = bambuddy_nfc_ns.class_("BambuddyNFCComponent", cg.Component)
