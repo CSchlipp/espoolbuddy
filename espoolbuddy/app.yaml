@@ -20,7 +20,7 @@ esphome:
             if (!bambuddy->has_nfc()) {
               lv_obj_del(id(row_nfc_sleep_toggle));
               lv_obj_set_grid_cell(id(row_wifi_sleep_toggle),
-                  LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 1, 1);
+                  LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 2, 1);
             }
             // Clamp a value restored from NVS (e.g. from before this feature
             // existed, or a card moved between a Console and a Panda Touch
