@@ -492,6 +492,13 @@ script:
           // The settings own the sleep timeout (as in app.yaml).
           bambuddy->set_sleep_timeout(id(sleep_timeout_min) * 60);
 
+          // Without storage locations there is nothing to clear on load.
+          static uint32_t prev_loc_gen = 0;
+          if (s.storage_locations_generation != prev_loc_gen) {
+            prev_loc_gen = s.storage_locations_generation;
+            lv_obj_set_hidden(id(lite_btn_clearloc), s.storage_locations.empty());
+          }
+
           // A new scan wakes the screen and starts from scratch: the lookup
           // decides again whether the tag is a known spool, and a discarded
           // tag can show again.

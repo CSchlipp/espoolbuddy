@@ -494,6 +494,31 @@ void BambuddyAPIComponent::unlink_location_tag(int location_id) {
   display_state_.storage_locations_generation++;
 }
 
+void BambuddyAPIComponent::link_scanned_tag_to_location(int location_id) {
+  auto &ds = display_state_;
+  std::string conflict = find_conflicting_location(ds.last_tag_uid, location_id);
+  if (!conflict.empty()) {
+    ds.location_link_conflict_msg =
+        "This tag is already linked to \"" + conflict + "\". Unlink it there before linking it here.";
+    return;
+  }
+  for (auto &l : ds.storage_locations)
+    if (l.id == location_id) l.identifier = ds.last_tag_uid;
+  ds.storage_locations_generation++;
+  set_status("Location linked");
+}
+
+void BambuddyAPIComponent::set_spool_location(int spool_id, int location_id) {
+  auto &ds = display_state_;
+  if (spool_id <= 0) return;
+  std::string name;
+  for (const auto &l : ds.storage_locations)
+    if (l.id == location_id) name = l.name;
+  if (ds.spool_selected && ds.current_filament.spool_id == spool_id)
+    ds.current_filament.storage_location = name;
+  set_status(location_id > 0 ? "Assigned to " + name : "Location cleared");
+}
+
 std::string BambuddyAPIComponent::find_conflicting_location(const std::string &uid, int exclude_location_id) {
   for (const auto &l : display_state_.storage_locations)
     if (l.id != exclude_location_id && !uid.empty() && l.identifier == uid) return l.name;

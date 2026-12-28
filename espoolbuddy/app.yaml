@@ -114,16 +114,28 @@ globals:
     initial_value: '-1'
   - id: confirm_action       # pending action for confirm_modal: 0=none 1=unlink tag
     type: int                # 2=clear assignment 3=reboot 4=unlink storage location
-    restore_value: no        # 5=overwrite the tag's data with the spool
+    restore_value: no        # 5=overwrite the tag's data with the spool 6=replace a location's tag
     initial_value: '0'
-  - id: confirm_scan_gen     # nfc_scan_generation when confirm_action=5 was asked:
-    type: uint32_t           # the overwrite only goes ahead for that same scan
+  - id: confirm_scan_gen     # nfc_scan_generation when confirm_action=5 or 6 was asked:
+    type: uint32_t           # it only goes ahead for that same scan
     restore_value: no
     initial_value: '0'
-  - id: confirm_location_id  # storage location id targeted by confirm_action=4
+  - id: confirm_location_id  # storage location id targeted by confirm_action=4 or 6
     type: int
     restore_value: no
     initial_value: '0'
+  - id: location_pick_scan   # link mode of the location picker: nfc_scan_generation of the
+    type: uint32_t           # unlinked tag it links, 0 when it moves location_pick_spool
+    restore_value: no
+    initial_value: '0'
+  - id: location_pick_spool  # spool the location picker (location_pick_modal) is open for
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: location_pick_current  # that spool's location when the picker opened, "" if none
+    type: std::string
+    restore_value: no
+    initial_value: '""'
   - id: keypad_value         # number on the keypad: a spool ID, or grams in mode 2 (0 = nothing yet)
     type: int
     restore_value: no
@@ -278,6 +290,7 @@ script:
           lv_obj_set_hidden(id(keypad_modal), true);
           lv_obj_set_hidden(id(location_link_modal), true);
           lv_obj_set_hidden(id(plug_list_modal), true);
+          lv_obj_set_hidden(id(location_pick_modal), true);
           bambuddy->cancel_link_location_tag();
           id(qs_close).execute();
           id(confirm_action) = 0;
@@ -321,7 +334,7 @@ script:
           lv_obj_t *blockers[] = {id(ams_modal_card), id(printer_modal),
                                   id(confirm_modal), id(keypad_modal), id(plate_clear_popup),
                                   id(tag_write_modal), id(location_link_modal), id(plug_list_modal),
-                                  id(wake_guard), id(nfc_weight_popup),
+                                  id(location_pick_modal), id(wake_guard), id(nfc_weight_popup),
                                   id(nfc_archive_proposal_popup), id(nfc_picker_panel)};
           for (auto *b : blockers)
             if (!lv_obj_is_hidden(b)) return;
@@ -414,7 +427,7 @@ script:
           // blocker list in qs_open above.
           lv_obj_t *blockers[] = {id(quick_settings), id(ams_modal_card), id(printer_modal),
                                   id(confirm_modal), id(keypad_modal),
-                                  id(location_link_modal), id(plug_list_modal),
+                                  id(location_link_modal), id(plug_list_modal), id(location_pick_modal),
                                   id(plate_clear_popup), id(tag_write_modal), id(wake_guard)};
           for (auto *b : blockers)
             if (!lv_obj_is_hidden(b)) return;
@@ -503,14 +516,16 @@ script:
   # lambda below). Unlike every other list in this app (spool picker, AMS
   # grid), row widgets are created/destroyed here in C++ rather than
   # hand-unrolled in YAML with a fixed cap — the location count isn't
-  # knowable at YAML-authoring time. This is the only screen that does this;
-  # it is not meant to become a general pattern.
+  # knowable at YAML-authoring time. Only this list, the location picker and
+  # the smart-plug popup do this; it is not meant to become a general pattern.
   - id: render_storage_locations
     then:
       - lambda: |-
           lv_obj_t *parent = id(content_storage_rows);
           lv_obj_clean(parent);  // drop everything built on the previous call
           auto snap = bambuddy->snapshot();
+          // Without storage locations there is nothing to clear on load.
+          lv_obj_set_hidden(id(row_clearloc_toggle), snap.storage_locations.empty());
           if (snap.storage_locations.empty()) {
             lv_obj_t *empty_lbl = lv_label_create(parent);
             lv_label_set_text(empty_lbl,
@@ -602,6 +617,122 @@ script:
                 lv_obj_set_hidden(id(location_link_modal), false);
               }
             }, LV_EVENT_CLICKED, (void*)(intptr_t) loc.id);
+          }
+
+  # Open the location picker (location_pick_modal in lvgl.yaml) from the
+  # location badge, for the spool shown on the NFC tab.
+  - id: location_pick_open
+    then:
+      - lambda: |-
+          auto s = bambuddy->snapshot();
+          const auto &fi = s.current_filament;
+          if (!s.spool_selected || fi.spool_id <= 0) return;
+          id(location_pick_scan)    = 0;
+          id(location_pick_spool)   = fi.spool_id;
+          id(location_pick_current) = fi.storage_location;
+          std::string sub = "Spool #" + std::to_string(fi.spool_id);
+          if (!fi.material_type.empty()) sub += " \u00B7 " + fi.material_type;
+          if (!fi.color_name.empty()) sub += " \u00B7 " + fi.color_name;
+          lv_label_set_text(id(location_pick_title), "Storage Location");
+          lv_label_set_text(id(location_pick_sub), sub.c_str());
+          bambuddy->request_storage_locations();  // a changed list re-renders the rows
+          lv_obj_set_hidden(id(location_pick_modal), false);
+          id(render_location_pick).execute();
+
+  # The same picker in link mode, from "Link to Location" on the unlinked-tag
+  # panel: the row tapped gets the tag shown.
+  - id: location_link_pick_open
+    then:
+      - lambda: |-
+          auto s = bambuddy->snapshot();
+          if (s.spool_selected || s.last_tag_uid.empty()) return;
+          id(location_pick_scan)    = s.nfc_scan_generation;
+          id(location_pick_spool)   = 0;
+          id(location_pick_current) = "";
+          lv_label_set_text(id(location_pick_title), "Link Tag to Location");
+          lv_label_set_text(id(location_pick_sub), ("UID " + s.last_tag_uid).c_str());
+          bambuddy->request_storage_locations();
+          lv_obj_set_hidden(id(location_pick_modal), false);
+          id(render_location_pick).execute();
+          lv_obj_scroll_to_y(id(location_pick_rows), 0, LV_ANIM_OFF);
+
+  # Rows of the location picker: "None", then every location by name, the
+  # spool's current one outlined and scrolled into view. Built at runtime for the same reason as
+  # render_storage_locations above. Tapping a row moves the spool and closes.
+  # In link mode there is no "None", a location that has a tag says so, and
+  # replacing that tag is confirmed first (confirm_action 6).
+  - id: render_location_pick
+    then:
+      - lambda: |-
+          lv_obj_t *parent = id(location_pick_rows);
+          lv_obj_clean(parent);
+          auto snap = bambuddy->snapshot();
+          auto &locs = snap.storage_locations;
+          std::sort(locs.begin(), locs.end(),
+                    [](const bambuddy_api::StorageLocation &a, const bambuddy_api::StorageLocation &b) {
+                      return strcasecmp(a.name.c_str(), b.name.c_str()) < 0;
+                    });
+          lv_obj_t *current_row = nullptr;
+          auto add_row = [parent, &current_row](int loc_id, const char *name, const char *count, bool current) {
+            lv_obj_t *row = lv_button_create(parent);
+            if (current) current_row = row;
+            lv_obj_add_style(row, id(sty_card), 0);
+            lv_obj_set_width(row, lv_pct(100));
+            lv_obj_set_height(row, 40);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_left(row, 12, 0);
+            lv_obj_set_style_pad_right(row, 12, 0);
+            lv_obj_set_style_pad_column(row, 8, 0);
+            lv_obj_set_style_shadow_width(row, 0, 0);
+            lv_obj_set_style_border_width(row, 1, 0);
+            lv_obj_set_style_border_color(row, lv_color_hex(current ? 0x4ECDC4 : 0x454572), 0);
+            lv_obj_t *name_lbl = lv_label_create(row);
+            lv_label_set_long_mode(name_lbl, LV_LABEL_LONG_DOT);
+            lv_label_set_text(name_lbl, name);
+            lv_obj_set_height(name_lbl, 20);
+            lv_obj_set_flex_grow(name_lbl, 1);
+            lv_obj_set_style_text_color(name_lbl, lv_color_hex(current ? 0x4ECDC4 : 0xDDDDEE), 0);
+            lv_obj_t *count_lbl = lv_label_create(row);
+            lv_label_set_text(count_lbl, count);
+            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0x8888AA), 0);
+            lv_obj_add_event_cb(row, [](lv_event_t *e) {
+              int picked = (int)(intptr_t) lv_event_get_user_data(e);
+              lv_obj_set_hidden(id(location_pick_modal), true);
+              // The spool may have changed since the last interval tick.
+              auto s = bambuddy->snapshot();
+              if (id(location_pick_scan) != 0) {
+                if (s.spool_selected || s.nfc_scan_generation != id(location_pick_scan)) return;
+                for (const auto &l : s.storage_locations) {
+                  if (l.id != picked || l.identifier.empty()) continue;
+                  id(confirm_location_id) = picked;
+                  id(confirm_scan_gen)    = s.nfc_scan_generation;
+                  id(confirm_open).execute(6, "\"" + l.name + "\" already has a tag. Replace it with this one?",
+                                           std::string("Replace"));
+                  return;
+                }
+                bambuddy->link_scanned_tag_to_location(picked);
+                id(nfc_unlinked_dismissed) = 1;  // dealt with: leave the unlinked panel
+                return;
+              }
+              if (!s.spool_selected || s.current_filament.spool_id != id(location_pick_spool)) return;
+              bambuddy->set_spool_location(id(location_pick_spool), picked);
+            }, LV_EVENT_CLICKED, (void*)(intptr_t) loc_id);
+          };
+          const std::string &cur = id(location_pick_current);
+          const bool link = id(location_pick_scan) != 0;
+          if (!link) add_row(0, "None", "", cur.empty());
+          for (const auto &loc : locs) {
+            char sub[24];
+            snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
+            if (link)
+              add_row(loc.id, loc.name.c_str(), loc.identifier.empty() ? "" : "Has a tag", false);
+            else
+              add_row(loc.id, loc.name.c_str(), sub, loc.name == cur);
+          }
+          if (current_row != nullptr) {
+            lv_obj_update_layout(parent);
+            lv_obj_scroll_to_view(current_row, LV_ANIM_OFF);
           }
 
   # Build the "all smart plugs" popup list from scratch every time the plug
@@ -1123,7 +1254,7 @@ script:
               id(nfc_weight_popup_open) = 0;
               lv_obj_set_hidden(id(nfc_weight_popup), true);
             }
-            if (id(confirm_action) == 1 || id(confirm_action) == 5) {
+            if (id(confirm_action) == 1 || id(confirm_action) == 5 || id(confirm_action) == 6) {
               id(confirm_action) = 0;
               lv_obj_set_hidden(id(confirm_modal), true);
             }
@@ -1536,12 +1667,49 @@ script:
             lv_label_set_text(id(nfc_colorname),
                 !fi.color_name.empty() ? fi.color_name.c_str() : fi.spool_name.c_str());
 
-            // Storage location badge
-            if (!fi.storage_location.empty()) {
-              lv_label_set_text(id(nfc_location_text), fi.storage_location.c_str());
-              lv_obj_set_hidden(id(nfc_location_badge), false);
-            } else {
-              lv_obj_set_hidden(id(nfc_location_badge), true);
+            // Storage location badge: the location, or a faint "Set location"
+            // when there is none but Bambuddy has some to pick from. Opens the
+            // location picker. Restyled only when what it shows changes.
+            {
+              const std::string &loc = fi.storage_location;
+              const bool offer = loc.empty() && fi.spool_id > 0 && !s.storage_locations.empty();
+              if (loc.empty() && !offer) {
+                lv_obj_set_hidden(id(nfc_location_badge), true);
+              } else {
+                static std::string shown_loc;
+                static bool shown_init = false;
+                if (!shown_init || shown_loc != loc) {
+                  shown_init = true;
+                  shown_loc  = loc;
+                  lv_obj_t *badge = id(nfc_location_badge);
+                  lv_obj_t *lbl   = id(nfc_location_text);
+                  // The badge starts just inside the icon's right edge, 28 px
+                  // off the row's centre, and grows to the right. A name that
+                  // doesn't fit loses its leading levels ("Garage / Shelf 2 /
+                  // Row 1" -> "Shelf 2 / Row 1"), then its end.
+                  const int left  = 28;
+                  const int avail = ${screen_width} / 2 - left - 8 - 18;  // margin, badge padding + border
+                  const lv_font_t *font = lv_obj_get_style_text_font(lbl, LV_PART_MAIN);
+                  std::string text = loc.empty() ? "Set location" : loc;
+                  lv_point_t sz;
+                  while (true) {
+                    lv_text_get_size(&sz, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                    size_t cut = text.find(" / ");
+                    if (sz.x <= avail || cut == std::string::npos) break;
+                    text.erase(0, cut + 3);
+                  }
+                  int w = std::min((int) sz.x, avail);
+                  lv_obj_set_width(lbl, w);
+                  lv_label_set_text(lbl, text.c_str());
+                  lv_obj_set_width(badge, w + 18);
+                  lv_obj_set_x(badge, left + (w + 18) / 2);
+                  const bool none = loc.empty();
+                  lv_obj_set_style_bg_color(badge, lv_color_hex(none ? 0x12121A : 0xE4D4F7), LV_PART_MAIN);
+                  lv_obj_set_style_border_color(badge, lv_color_hex(none ? 0x8585B8 : 0x5B2C87), LV_PART_MAIN);
+                  lv_obj_set_style_text_color(lbl, lv_color_hex(none ? 0xAAAACC : 0x5B2C87), LV_PART_MAIN);
+                }
+                lv_obj_set_hidden(id(nfc_location_badge), false);
+              }
             }
 
             // Weight: "Xg (Y%)" — remaining grams + percentage, Bambuddy style
@@ -1825,6 +1993,14 @@ script:
                 lv_obj_set_style_text_color(id(nfc_unlinked_info), lv_color_hex(0x8585B8), LV_PART_MAIN);
               }
               lv_obj_set_style_img_recolor(id(nfc_unlinked_spool_fill), lv_color_hex(tint), LV_PART_MAIN);
+              // "Link to Location": only with locations to pick from, and not
+              // for a tag that carries filament data, which is a spool's.
+              {
+                const std::string &fmt = s.current_filament.tag_format;
+                const bool offer = !s.storage_locations.empty() && !tf.valid &&
+                                   fmt != "bambu_lab" && fmt != "open_tag_3d";
+                lv_obj_set_hidden(id(btn_link_location), !offer);
+              }
               // Title names the tag type.  Anything that is neither Bambu Lab
               // nor OpenTag3D counts as a plain NFC tag (e.g. a blank NTAG,
               // whose tag_format stays empty).
@@ -1866,7 +2042,7 @@ script:
             lv_obj_set_hidden(id(nfc_archive_proposal_popup), true);
             id(close_picker).execute();
             id(tag_menu_close).execute();  // the spool it was opened for is gone
-            if (id(confirm_action) == 5) {  // so is the tag an overwrite was asked for
+            if (id(confirm_action) == 5 || id(confirm_action) == 6) {  // so is the tag it asked about
               id(confirm_action) = 0;
               lv_obj_set_hidden(id(confirm_modal), true);
             }
@@ -1983,6 +2159,20 @@ script:
           if (loc_gen != prev_loc_gen) {
             prev_loc_gen = loc_gen;
             id(render_storage_locations).execute();
+            if (!lv_obj_is_hidden(id(location_pick_modal)))
+              id(render_location_pick).execute();
+          }
+
+          // ---- Location picker: only good for the spool it was opened for,
+          // where that spool was then. A new scan, a timeout, or a location
+          // tag scanned meanwhile closes it. In link mode: only for that scan. ----
+          if (!lv_obj_is_hidden(id(location_pick_modal))) {
+            const bool stale = id(location_pick_scan) != 0
+                ? (s.spool_selected || s.nfc_scan_generation != id(location_pick_scan) ||
+                   s.nfc_state != bambuddy_api::NFCTagState::PRESENT)
+                : (!s.spool_selected || s.current_filament.spool_id != id(location_pick_spool) ||
+                   s.current_filament.storage_location != id(location_pick_current));
+            if (stale) lv_obj_set_hidden(id(location_pick_modal), true);
           }
 
           // "Link mode" popup. A conflict (this tag already linked

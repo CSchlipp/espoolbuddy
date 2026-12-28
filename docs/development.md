@@ -242,10 +242,11 @@ brother_ql analyse job.bin
 NFC spool picker, the printer picker, the AMS grid) is hand-unrolled in YAML
 with a fixed cap and per-slot hide/show, since ESPHome's declarative LVGL
 config has no "repeat N times" construct. The exceptions are the Storage
-Locations screen (Settings) and the smart-plug popup (long-press or tap on
+Locations screen (Settings), the location picker (tap on the location badge
+of a scanned spool) and the smart-plug popup (long-press or tap on
 the quick-settings Power tile), whose rows are built and torn down at runtime
-with raw LVGL C++ calls inside a `script:` lambda (`render_storage_locations`
-and `render_plug_list` in `app.yaml`) — there's no reasonable static cap for
+with raw LVGL C++ calls inside a `script:` lambda (`render_storage_locations`,
+`render_location_pick` and `render_plug_list` in `app.yaml`) — there's no reasonable static cap for
 an externally-managed, unbounded list of locations or plugs. That pattern is
-deliberately scoped to those two screens rather than adopted everywhere; see
+deliberately scoped to those three lists rather than adopted everywhere; see
 the comment above `render_storage_locations` before reusing it elsewhere.

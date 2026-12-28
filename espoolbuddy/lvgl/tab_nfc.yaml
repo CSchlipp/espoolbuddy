@@ -105,13 +105,13 @@ obj:
                             - image: {id: nfc_spool_fill, src: img_spool_fill_lg, align: CENTER, image_recolor: 0x6666AA, image_recolor_opa: COVER}
                             - obj: {id: nfc_spool_hub, align: CENTER, width: 30, height: 30, radius: 15, bg_color: 0x12121A, bg_opa: COVER, border_width: 1, border_color: 0x555577, pad_all: 0, scrollbar_mode: "OFF"}
                             - image: {id: nfc_spool_shine, src: img_spool_shine_lg, align: CENTER}
-                      # ---- Storage location badge — shown only when the spool
-                      # has one assigned (fi.storage_location non-empty).
-                      # Uses sty_location_badge (lvgl.yaml) — see
-                      # that style's comment. Anchored off the icon's own
-                      # center point (x: 56 = half the icon's 80px width plus
-                      # a 16px gap) rather than the icon's edge, so it stays
-                      # put even if the icon's own width ever changes. ----
+                      # ---- Storage location badge — the spool's location, or
+                      # a faint "Set location" when it has none. Tap opens the
+                      # location picker (location_pick_open in app.yaml).
+                      # Uses sty_location_badge (lvgl.yaml) — see that style's
+                      # comment. Text, width, x and the faint variant are set
+                      # in the interval lambda (app.yaml): the left edge stays
+                      # put and the badge grows to the right. ----
                       - obj:
                           id: nfc_location_badge
                           styles: sty_location_badge
@@ -122,13 +122,20 @@ obj:
                           pad_left: 8
                           pad_right: 8
                           scrollbar_mode: "OFF"
+                          scrollable: false
+                          ext_click_area: 14
                           hidden: true
+                          on_click:
+                            then:
+                              - script.execute: location_pick_open
                           widgets:
                             - label:
                                 id: nfc_location_text
                                 text: ""
                                 text_font: roboto_12
                                 text_color: 0x5B2C87
+                                long_mode: DOT
+                                height: 14
                                 align: CENTER
                 # ---- Material name — large ----
                 - label:
@@ -776,6 +783,23 @@ obj:
                             lv_obj_set_hidden(id(nfc_picker_panel), false);
                     widgets:
                       - label: {text: "Assign Spool", text_font: roboto_12, text_color: 0x4CAF50, align: CENTER}
+                # Shown for a tag without filament data when Bambuddy has
+                # locations (interval lambda in app.yaml).
+                - button:
+                    id: btn_link_location
+                    flex_grow: 1
+                    height: 44
+                    bg_color: 0x21152E
+                    border_color: 0x9B6BD0
+                    border_width: 2
+                    radius: 6
+                    scrollbar_mode: "OFF"
+                    hidden: true
+                    on_click:
+                      then:
+                        - script.execute: location_link_pick_open
+                    widgets:
+                      - label: {text: "Link to Location", text_font: roboto_12, text_color: 0xC9A6F0, align: CENTER}
                 - button:
                     id: btn_nfc_discard_unlinked
                     flex_grow: 1

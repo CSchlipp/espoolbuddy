@@ -69,6 +69,7 @@ storage-location tags, AMS-removal staging) works on both.
 | Link a tag to an existing spool (spool picker) | ✅ | ❌ |
 | Unlink tag / discard spool | ✅ (buttons) | ✅ (tap the spool) |
 | Storage locations: scan a location tag to assign | ✅ | ✅ |
+| Storage locations: pick one on screen, or clear it | ✅ | ❌ |
 | Storage locations: link tags to locations | ✅ | ❌ |
 | Build-plate-clear prompt | ✅ | ✅ |
 | AMS overview, slot details, manual slot assignment | ✅ | ❌ |

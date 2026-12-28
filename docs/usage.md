@@ -65,14 +65,24 @@ through every screen.
   location — or already linked to a spool — is refused, with that same
   popup instead naming what it's linked to, rather than silently ending up
   claimed by two things at once; unlink it there first if you want to move
-  it. Once linked, scanning that tag while a spool is staged (freshly
+  it. You can also start from the tag: scan a new one and tap **Link to
+  Location** on the unlinked-tag panel, then pick the location. It is offered
+  when Bambuddy has locations and the tag carries no filament data; a
+  location that already has a tag asks before replacing it. Once linked,
+  scanning that tag while a spool is staged (freshly
   scanned, or just removed from an AMS slot) assigns the spool to that
   location in Bambuddy; scanning it with nothing staged just shows a brief
   confirmation. A spool's current storage location, if any, shows as a
-  purple badge next to its icon on the NFC detail view. By default, loading
+  purple badge next to its icon on the NFC detail view. Tap the badge to
+  pick another location from a list, or **None** to clear it; a spool
+  without a location shows a faint **Set location** badge instead. If names
+  use ` / ` between levels (`Garage / Shelf 2 / Row 1`), a name too long for
+  the badge drops its leading levels. Locations are created and renamed in
+  Bambuddy. By default, loading
   a spool into an AMS slot also clears its storage location automatically
   (Bambuddy itself does not do this) — turn this off in Settings → Features
-  → **Clear Location on AMS Load** if you'd rather it was left as-is.
+  → **Clear Location on AMS Load** if you'd rather it was left as-is. The
+  setting only appears when Bambuddy has at least one storage location.
   With Spoolman, the location list comes from Bambuddy's own catalog, which
   it fills from the locations found on your Spoolman spools when it refreshes
   its spool list (at most about once a minute), so a location you only just
@@ -84,6 +94,8 @@ through every screen.
   not use yet.
 
   <img src="images/ui/full/location.png" alt="Spool view with a purple Shelf A badge and Assigned to Shelf A in the header" width="360">
+  <img src="images/ui/full/location-picker.png" alt="Storage Location list for spool #39: None, then each location with its spool count, Shelf A outlined as the current one" width="360">
+  <img src="images/ui/full/location-link.png" alt="Link Tag to Location list for a new tag: each location, with Has a tag next to Shelf A" width="360">
   <img src="images/ui/full/settings-storage.png" alt="Settings → Storage Locations: each location with its spool count and a Scan to Link or Unlink button" width="360">
 
 - **Unknown tag → create a spool entry**: scanning a tag with no matching

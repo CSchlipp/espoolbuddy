@@ -101,6 +101,12 @@ esphome:
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: location}
 
+        # Location badge → location picker (full UI only)
+        - lambda: 'lv_obj_send_event(id(nfc_location_badge), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: location-picker}
+        - lambda: 'lv_obj_send_event(id(location_pick_cancel_btn), LV_EVENT_CLICKED, nullptr);'
+
         # Tag chip → tag menu → Unlink → confirm (cancelled)
         - lambda: 'lv_obj_send_event(id(nfc_tag_chip), LV_EVENT_CLICKED, nullptr);'
         - delay: 500ms
@@ -158,6 +164,12 @@ esphome:
         - lambda: 'bambuddy->on_tag_scanned("04DEADBEEF0001", "", 0x00, "ntag", nullptr, "ndef");'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: nfc-unlinked}
+
+        # "Link to Location" -> location picker in link mode (full UI only)
+        - lambda: 'lv_obj_send_event(id(btn_link_location), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: location-link}
+        - lambda: 'lv_obj_send_event(id(location_pick_cancel_btn), LV_EVENT_CLICKED, nullptr);'
 
         # Unlinked OpenSpool tag, as Bambuddy decodes it (bambuddy#3657):
         # this firmware can't read OpenSpool, so the preview is Bambuddy's

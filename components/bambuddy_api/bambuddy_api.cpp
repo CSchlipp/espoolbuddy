@@ -5587,6 +5587,46 @@ void BambuddyAPIComponent::unlink_location_tag(int location_id) {
   enqueue_job(job);
 }
 
+void BambuddyAPIComponent::link_scanned_tag_to_location(int location_id) {
+  if (location_id <= 0) return;
+  lock_state();
+  std::string uid       = display_state_.last_tag_uid;
+  std::string tray_uuid = display_state_.current_filament.tray_uuid;
+  unlock_state();
+  if (uid.empty()) return;
+  std::string conflict_name = find_conflicting_location(uid, location_id);
+  if (!conflict_name.empty()) {
+    lock_state();
+    display_state_.location_link_conflict_msg =
+        "This tag is already linked to \"" + conflict_name +
+        "\". Unlink it there before linking it here.";
+    unlock_state();
+    return;
+  }
+  // Checks the spool inventory for the tag before it links it.
+  HttpJob job;
+  job.kind = HttpJob::LINK_LOCATION_TAG_CHECKED;
+  job.i1   = location_id;
+  job.s1   = uid;
+  job.s2   = tray_uuid;
+  enqueue_job(job);
+}
+
+void BambuddyAPIComponent::set_spool_location(int spool_id, int location_id) {
+  if (spool_id <= 0) return;
+  std::string name;
+  lock_state();
+  for (const auto &loc : display_state_.storage_locations)
+    if (loc.id == location_id) name = loc.name;
+  unlock_state();
+  HttpJob job;
+  job.kind = HttpJob::SET_SPOOL_LOCATION;
+  job.i1   = spool_id;
+  job.i2   = location_id;
+  enqueue_job(job);
+  set_status(location_id > 0 ? "Assigned to " + name : "Location cleared");
+}
+
 void BambuddyAPIComponent::request_power_plug() {
   HttpJob job;
   job.kind = HttpJob::FETCH_POWER_PLUG;
