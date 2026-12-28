@@ -71,8 +71,8 @@ through every screen.
   location that already has a tag asks before replacing it. Once linked,
   scanning that tag while a spool is staged (freshly
   scanned, or just removed from an AMS slot) assigns the spool to that
-  location in Bambuddy; scanning it with nothing staged just shows a brief
-  confirmation. A spool's current storage location, if any, shows as a
+  location in Bambuddy; scanning it with nothing staged shows what is stored
+  there (see **Storage tab** below). A spool's current storage location, if any, shows as a
   purple badge next to its icon on the NFC detail view. Tap the badge to
   pick another location from a list, or **None** to clear it; a spool
   without a location shows a faint **Set location** badge instead. If names
@@ -97,6 +97,26 @@ through every screen.
   <img src="images/ui/full/location-picker.png" alt="Storage Location list for spool #39: None, then each location with its spool count, Shelf A outlined as the current one" width="360">
   <img src="images/ui/full/location-link.png" alt="Link Tag to Location list for a new tag: each location, with Has a tag next to Shelf A" width="360">
   <img src="images/ui/full/settings-storage.png" alt="Settings → Storage Locations: each location with its spool count and a Scan to Link or Unlink button" width="360">
+
+- **Storage tab**: see what is stored where. The tab is only shown when
+  Bambuddy has a storage location. It lists the locations with their spool
+  counts; tap one to see its spools, and its name at the top or the tab to
+  return to the list. To go straight to a location, scan its tag while no spool is
+  staged, or tap it in Settings → Storage Locations. Location names that share a first part (`Garage / Shelf 1`,
+  `Garage / Shelf 2`) are grouped below an **(all)** row, which shows the
+  spools of the whole group in one list; **No location** at the end shows the
+  spools without one. Each spool is a row with its color, material, brand,
+  ID and how much is left or, when it is loaded, the printer and the AMS and
+  slot it is in (the printer only if you have more than one). Tap a row to **Move** the spool to another location or, with a
+  label printer, to **Print Label**. The list is read again when Bambuddy's
+  spool count for the location changes, and every 5 minutes; if that fails,
+  the old list stays and the header shows its age. Bambuddy can only send the
+  whole inventory, so with a lot of spools a list takes a moment to load. It
+  shows up to 90 spools and says how many more there are.
+
+  <img src="images/ui/full/storage.png" alt="Storage list: Shelf A, Dry Box and Drawer 3 with their spool counts, then No location" width="360">
+  <img src="images/ui/full/storage-spools.png" alt="Shelf A, 4 spools: a row for each with color, material, brand, ID and a bar for the filament left; the last one instead says which printer and AMS slot it is in" width="360">
+  <img src="images/ui/full/storage-spool.png" alt="Popup for spool #31, Polymaker PETG Forest Green, 370 of 1000 g, Shelf A, with Move, Print Label and Close" width="360">
 
 - **Unknown tag → create a spool entry**: scanning a tag with no matching
   spool in Bambuddy opens the unlinked-tag panel with an **Add to

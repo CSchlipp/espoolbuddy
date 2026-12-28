@@ -55,7 +55,19 @@ esphome:
         - script.execute: qs_open
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: quick-settings}
+
         - script.execute: qs_close
+
+        # ==== Storage tab: the locations, the spools in one, a spool's popup ====
+        - lambda: 'lv_obj_send_event(id(nav_storage), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage}
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 0), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-spools}
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 0), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-spool}
 
         # ==== Weighing (Scale tab) ====
         - lambda: 'id(active_tab) = 2;'
@@ -295,6 +307,7 @@ esphome:
         - lambda: |-
             lv_obj_set_hidden(id(content_features), true);
             lv_obj_set_hidden(id(content_storage), false);
+            id(render_storage_locations).execute();
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: settings-storage}
 

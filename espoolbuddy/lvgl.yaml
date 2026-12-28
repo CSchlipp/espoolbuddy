@@ -508,6 +508,7 @@ lvgl:
                                                   then:
                                                     - lambda: |-
                                                         lv_obj_set_hidden(id(content_storage), false);
+                                                        id(render_storage_locations).execute();
                                                         bambuddy->request_storage_locations();
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "Storage Locations", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
@@ -1451,6 +1452,8 @@ lvgl:
                                             pad_row: 6
                                           widgets: []
 
+                          - !include lvgl/storage_view.yaml
+
                     # ---------------- BOTTOM NAV ----------------
                     - obj:
                         width: 100%
@@ -1505,6 +1508,25 @@ lvgl:
                                     text: "\U000F0472"
                                     text_font: mdi_30
                                     text_color: 0x8585B8
+                                    align: CENTER
+                          # Hidden until Bambuddy has a storage location
+                          # (render_storage_locations).
+                          - button:
+                              id: nav_storage
+                              flex_grow: 1
+                              height: 40
+                              styles: sty_navbtn
+                              hidden: true
+                              on_click:
+                                then:
+                                  # Always the list, also from one of its locations.
+                                  - lambda: 'id(shelf_goto).execute(bambuddy_api::LocationView::CLOSED, 0, "");'
+                              widgets:
+                                - label:
+                                    id: tic_storage
+                                    text: "\U000F125F"
+                                    text_font: mdi_30
+                                    text_color: 0xAAAACC
                                     align: CENTER
                           - button:
                               flex_grow: 1
@@ -3142,6 +3164,112 @@ lvgl:
                                   - lambda: 'lv_obj_set_hidden(id(plug_list_modal), true);'
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
+
+              # ================ STORAGE VIEW: SPOOL POPUP =====================
+              # Opened by a row of the storage view (shelf_spool_open in
+              # app.yaml). Declared before location_pick_modal, which Move opens.
+              - obj:
+                  id: shelf_spool_modal
+                  width: 100%
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  radius: 0
+                  pad_all: 0
+                  scrollbar_mode: "OFF"
+                  scrollable: false
+                  hidden: true
+                  widgets:
+                    - obj:
+                        width: 85%
+                        height: SIZE_CONTENT
+                        align: CENTER
+                        bg_color: 0x1A1A2C
+                        bg_opa: COVER
+                        border_color: 0x8585B8
+                        border_width: 2
+                        border_opa: COVER
+                        radius: 12
+                        pad_all: 14
+                        scrollbar_mode: "OFF"
+                        scrollable: false
+                        shadow_width: 16
+                        shadow_offset_x: 0
+                        shadow_offset_y: 6
+                        shadow_spread: 2
+                        shadow_color: 0x000000
+                        shadow_opa: COVER
+                        layout:
+                          type: flex
+                          flex_flow: column
+                          pad_row: 8
+                        widgets:
+                          - label: {id: shelf_spool_title, width: 100%, height: 24, text: "", text_font: roboto_20, text_color: 0xFFFFFF, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_sub, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xBBBBCC, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_where, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xAFA9EC, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_loaded, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xBBBBCC, text_align: CENTER, long_mode: DOT, hidden: true}
+                          - obj:
+                              width: 100%
+                              height: 44
+                              bg_opa: TRANSP
+                              border_width: 0
+                              pad_all: 0
+                              pad_top: 4
+                              scrollbar_mode: "OFF"
+                              scrollable: false
+                              layout:
+                                type: flex
+                                flex_flow: row
+                                pad_column: 8
+                              widgets:
+                                - button:
+                                    id: shelf_move_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x7BB4FF
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    on_click:
+                                      then:
+                                        - script.execute: shelf_spool_move
+                                    widgets:
+                                      - label: {text: "Move", text_font: roboto_16, text_color: 0x7BB4FF, align: CENTER}
+                                # Only with a label printer package (shelf_spool_open).
+                                - button:
+                                    id: shelf_print_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x7BB4FF
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    hidden: true
+                                    on_click:
+                                      then:
+                                        - lambda: |-
+                                            #ifdef USE_LABEL_PRINTER
+                                            if (label_printer::global_label_printer != nullptr)
+                                              label_printer::global_label_printer->print_spool(id(shelf_spool_id));
+                                            #endif
+                                    widgets:
+                                      - label: {id: shelf_print_lbl, width: 100%, text: "Print Label", text_font: roboto_16, text_color: 0x7BB4FF, text_align: CENTER, long_mode: WRAP, align: CENTER}
+                                - button:
+                                    id: shelf_spool_close_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x8585B8
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    on_click:
+                                      then:
+                                        - lambda: 'lv_obj_set_hidden(id(shelf_spool_modal), true);'
+                                    widgets:
+                                      - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
               # ================ LOCATION PICKER ===============================
               # Opened from the location badge on the NFC spool view

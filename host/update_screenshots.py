@@ -52,7 +52,8 @@ SHARED = [
     "plate-clear", "calibrate",
 ]
 # Screens only one UI has.
-FULL_ONLY = ["ams", "ams-slot", "quick-settings", "nfc-picker", "spool-keypad",
+FULL_ONLY = ["ams", "ams-slot", "quick-settings", "nfc-picker",
+             "storage", "storage-spools", "storage-spool", "spool-keypad",
              "location-picker", "location-link",
              "tag-menu", "tag-write-waiting", "tag-write-done", "tag-chip",
              "settings-features", "settings-storage"]
