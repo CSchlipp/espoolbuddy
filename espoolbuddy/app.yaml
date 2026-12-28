@@ -524,6 +524,8 @@ script:
           lv_obj_t *parent = id(content_storage_rows);
           lv_obj_clean(parent);  // drop everything built on the previous call
           auto snap = bambuddy->snapshot();
+          // Without storage locations there is nothing to clear on load.
+          lv_obj_set_hidden(id(row_clearloc_toggle), snap.storage_locations.empty());
           if (snap.storage_locations.empty()) {
             lv_obj_t *empty_lbl = lv_label_create(parent);
             lv_label_set_text(empty_lbl,

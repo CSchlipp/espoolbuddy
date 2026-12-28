@@ -81,7 +81,8 @@ through every screen.
   Bambuddy. By default, loading
   a spool into an AMS slot also clears its storage location automatically
   (Bambuddy itself does not do this) — turn this off in Settings → Features
-  → **Clear Location on AMS Load** if you'd rather it was left as-is.
+  → **Clear Location on AMS Load** if you'd rather it was left as-is. The
+  setting only appears when Bambuddy has at least one storage location.
   With Spoolman, the location list comes from Bambuddy's own catalog, which
   it fills from the locations found on your Spoolman spools when it refreshes
   its spool list (at most about once a minute), so a location you only just

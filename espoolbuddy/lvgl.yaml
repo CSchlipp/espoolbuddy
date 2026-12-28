@@ -931,9 +931,12 @@ lvgl:
                                                       widgets:
                                                         - label: {id: lbl_sound_high, text: "High", text_font: roboto_16, pad_top: 4, text_color: 0x8888AA, align: CENTER}
 
-                                            # ---- Row: Clear Location on AMS Load (Off | On segments) ----
+                                            # ---- Row: Clear Location on AMS Load (Off | On segments).
+                                            #      Last row, hidden until Bambuddy has a storage
+                                            #      location (render_storage_locations) ----
                                             - obj:
                                                 id: row_clearloc_toggle
+                                                hidden: true
                                                 grid_cell_row_pos: 2
                                                 grid_cell_column_pos: 0
                                                 bg_opa: TRANSP

@@ -1014,9 +1014,11 @@ lvgl:
                                 - label: {text: "NFC in sleep", text_font: lite_16, text_color: 0xDDDDEE}
                                 - label: {id: lite_nfc_sleep_lbl, text: "Slow", text_font: lite_16, text_color: 0x4ECDC4}
 
-                          # ---- Clear Location on AMS Load: tap toggles ----
+                          # ---- Clear Location on AMS Load: tap toggles. Hidden until
+                          #      Bambuddy has a storage location (lite_refresh) ----
                           - button:
                               id: lite_btn_clearloc
+                              hidden: true
                               width: 100%
                               height: 52
                               styles: sty_card
