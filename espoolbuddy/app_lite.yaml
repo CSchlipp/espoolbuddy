@@ -842,7 +842,7 @@ script:
             } else {
               lv_label_set_text(id(lite_printer_name), "No printers");
               lv_label_set_text(id(lite_printer_sub), "");
-              lv_obj_set_style_text_color(id(lite_printer_icon), lv_color_hex(0x9A9AC0), LV_PART_MAIN);
+              lv_obj_set_style_text_color(id(lite_printer_icon), lv_color_hex(0xAAAACC), LV_PART_MAIN);
             }
             // Power tile (full UI: qs_tile_plug). Shown only for the printer's
             // power plug: the full UI's plug list doesn't fit the Lite.
@@ -852,7 +852,7 @@ script:
                 if (p.id == s.power_plug_id) { plug_on = p.on; break; }
               lv_label_set_text(id(lite_plug_sub), plug_on ? "On" : "Off");
               lv_obj_set_style_text_color(id(lite_plug_icon),
-                  lv_color_hex(plug_on ? 0x4CAF50 : 0x9A9AC0), LV_PART_MAIN);
+                  lv_color_hex(plug_on ? 0x4CAF50 : 0xAAAACC), LV_PART_MAIN);
               lv_obj_set_hidden(id(lite_tile_plug), false);
             } else {
               lv_obj_set_hidden(id(lite_tile_plug), true);

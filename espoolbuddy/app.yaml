@@ -277,7 +277,7 @@ script:
           for (int i = 0; i < 4; i++) {
             if (i == t) lv_obj_set_hidden(content[i], false);
             else        lv_obj_set_hidden(content[i], true);
-            lv_color_t c = (i == t) ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8585B8);
+            lv_color_t c = (i == t) ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xAAAACC);
             if (i == 0)  // AMS tab is an image — recolour instead of text colour
               lv_obj_set_style_img_recolor(tic[i], c, LV_PART_MAIN);
             else
@@ -452,7 +452,7 @@ script:
             lv_obj_set_style_bg_color(btns[i],
                 active ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
             lv_obj_set_style_text_color(lbls[i],
-                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           }
 
   # Set the chime volume from a Settings "Sound" segment, and play a chime at
@@ -479,7 +479,7 @@ script:
           lv_obj_set_style_bg_color(id(btn_sound_off),
               !on ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_sound_off),
-              !on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              !on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           lv_obj_t *btns[3] = {id(btn_sound_low), id(btn_sound_med), id(btn_sound_high)};
           lv_obj_t *lbls[3] = {id(lbl_sound_low), id(lbl_sound_med), id(lbl_sound_high)};
           for (int i = 0; i < 3; i++) {
@@ -487,13 +487,13 @@ script:
             lv_obj_set_style_bg_color(btns[i],
                 active ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
             lv_obj_set_style_text_color(lbls[i],
-                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           }
           // Quick-settings Sound tile — same global, so routing every caller
           // through this script keeps the two controls showing the same state.
           lv_label_set_text(id(qs_sound_icon), on ? "\U000F057E" : "\U000F0581");
           lv_obj_set_style_text_color(id(qs_sound_icon),
-              on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           lv_label_set_text(id(qs_sound_sub), on ? "On" : "Off");
 
   # Refresh the Settings "Clear Location on AMS Load: Off/On" toggle from the
@@ -505,11 +505,11 @@ script:
           lv_obj_set_style_bg_color(id(btn_clearloc_off),
               !on ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_clearloc_off),
-              !on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              !on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(btn_clearloc_on),
               on ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_clearloc_on),
-              on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
 
   # Build the Storage Locations settings list from scratch every time
   # storage_locations changes (see the generation-diff check in the interval
@@ -530,7 +530,7 @@ script:
             lv_obj_t *empty_lbl = lv_label_create(parent);
             lv_label_set_text(empty_lbl,
                 snap.storage_locations_loading ? "Loading..." : "No storage locations found.");
-            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0x8888AA), LV_PART_MAIN);
+            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0xBBBBCC), LV_PART_MAIN);
             return;
           }
           for (const auto &loc : snap.storage_locations) {
@@ -564,7 +564,7 @@ script:
             snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
             lv_obj_t *count_lbl = lv_label_create(info);
             lv_label_set_text(count_lbl, sub);
-            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0x8888AA), 0);
+            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0xBBBBCC), 0);
 
             // "Linked" badge — same style as the NFC spool-detail badge.
             if (linked) {
@@ -695,7 +695,7 @@ script:
             lv_obj_set_style_text_color(name_lbl, lv_color_hex(current ? 0x4ECDC4 : 0xDDDDEE), 0);
             lv_obj_t *count_lbl = lv_label_create(row);
             lv_label_set_text(count_lbl, count);
-            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0x8888AA), 0);
+            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0xBBBBCC), 0);
             lv_obj_add_event_cb(row, [](lv_event_t *e) {
               int picked = (int)(intptr_t) lv_event_get_user_data(e);
               lv_obj_set_hidden(id(location_pick_modal), true);
@@ -749,7 +749,7 @@ script:
           if (snap.plugs.empty()) {
             lv_obj_t *empty_lbl = lv_label_create(parent);
             lv_label_set_text(empty_lbl, "No smart plugs found.");
-            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0x8888AA), LV_PART_MAIN);
+            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0xBBBBCC), LV_PART_MAIN);
             return;
           }
           for (const auto &plug : snap.plugs) {
@@ -784,7 +784,7 @@ script:
             lv_obj_t *btn_lbl = lv_label_create(btn);
             lv_label_set_text(btn_lbl, plug.on ? "On" : "Off");
             lv_obj_set_style_text_color(btn_lbl,
-                plug.on ? lv_color_hex(0x4CAF50) : lv_color_hex(0x8888AA), 0);
+                plug.on ? lv_color_hex(0x4CAF50) : lv_color_hex(0xBBBBCC), 0);
             lv_obj_center(btn_lbl);
             lv_obj_add_event_cb(btn, [](lv_event_t *e) {
               int plug_id = (int)(intptr_t) lv_event_get_user_data(e);
@@ -804,7 +804,7 @@ script:
               }
               lv_label_set_text(tap_lbl, now_on ? "On" : "Off");
               lv_obj_set_style_text_color(tap_lbl,
-                  now_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0x8888AA), 0);
+                  now_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0xBBBBCC), 0);
               lv_obj_set_style_border_color(tap_btn,
                   now_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0x454572), 0);
             }, LV_EVENT_CLICKED, (void*)(intptr_t) plug.id);
@@ -824,7 +824,7 @@ script:
             lv_obj_set_style_bg_color(btns[i],
                 active ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
             lv_obj_set_style_text_color(lbls[i],
-                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+                active ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           }
 
   # Refresh the Settings "WiFi in sleep" toggle from the wifi_sleep_mode global.
@@ -836,11 +836,11 @@ script:
           lv_obj_set_style_bg_color(id(btn_wifi_ps),
               !off ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_wifi_ps),
-              !off ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              !off ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
           lv_obj_set_style_bg_color(id(btn_wifi_off),
               off ? lv_color_hex(0x0F3460) : lv_color_hex(0x1B1B2A), LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_wifi_off),
-              off ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
+              off ? lv_color_hex(0x4ECDC4) : lv_color_hex(0xBBBBCC), LV_PART_MAIN);
 
   # Refresh the sleep timeout label and the summary row on the main settings page.
   - id: update_sleep_timeout_lbl
@@ -1575,7 +1575,7 @@ script:
           lv_label_set_text(id(ic_wifi),
               wifi_up ? "\U000F05A9" : "\U000F05AA");
           lv_obj_set_style_text_color(id(ic_wifi),
-              wifi_up ? lv_color_hex(0x4CAF50) : lv_color_hex(0x8585B8),  // green/grey, matching the API + scale icons
+              wifi_up ? lv_color_hex(0x4CAF50) : lv_color_hex(0xAAAACC),  // green/grey, matching the API + scale icons
               LV_PART_MAIN);
           bool api_ok = (s.backend_state == bambuddy_api::BackendState::REGISTERED);
           lv_label_set_text(id(ic_api),
@@ -1584,7 +1584,7 @@ script:
               api_ok ? lv_color_hex(0x4CAF50) : lv_color_hex(0xF44336),
               LV_PART_MAIN);
           lv_obj_set_style_text_color(id(ic_scale),
-              s.scale_ok ? lv_color_hex(0x4CAF50) : lv_color_hex(0x8585B8),
+              s.scale_ok ? lv_color_hex(0x4CAF50) : lv_color_hex(0xAAAACC),
               LV_PART_MAIN);
 
           // ---- Header clock (SNTP, on the internal RTC) ----
@@ -1775,7 +1775,7 @@ script:
                   lv_obj_set_hidden(id(nfc_icon_nfc), false);
                 }
                 const char *txt = nullptr;
-                uint32_t bg = 0, border = 0, fg = 0x777799;
+                uint32_t bg = 0, border = 0, fg = 0xBBBBCC;
                 if (s.tag_state == TagState::MATCHES) {
                   txt = "Matches spool"; bg = 0x10301A; border = 0x3A8A4A; fg = 0x7CD68C;
                 } else if (s.tag_state == TagState::DIFFERS) {
@@ -1916,7 +1916,7 @@ script:
                 lv_label_set_text(id(nfc_wp_stable),
                     s.weight_stable ? "Stable" : "");
                 lv_obj_set_style_text_color(id(nfc_wp_stable),
-                    s.weight_stable ? lv_color_hex(0x4CAF50) : lv_color_hex(0x8585B8),
+                    s.weight_stable ? lv_color_hex(0x4CAF50) : lv_color_hex(0xAAAACC),
                     LV_PART_MAIN);
               } else {
                 lv_label_set_text(id(nfc_wp_weight), "---");
@@ -1990,7 +1990,7 @@ script:
                   tint = (uint32_t) strtoul(tf.color_hex.substr(0, 6).c_str(), nullptr, 16);
               } else {
                 lv_label_set_text(id(nfc_unlinked_info), "No filament info on tag");
-                lv_obj_set_style_text_color(id(nfc_unlinked_info), lv_color_hex(0x8585B8), LV_PART_MAIN);
+                lv_obj_set_style_text_color(id(nfc_unlinked_info), lv_color_hex(0xBBBBCC), LV_PART_MAIN);
               }
               lv_obj_set_style_img_recolor(id(nfc_unlinked_spool_fill), lv_color_hex(tint), LV_PART_MAIN);
               // "Link to Location": only with locations to pick from, and not
@@ -3194,7 +3194,7 @@ script:
                   LV_PART_MAIN);
             } else {
               lv_label_set_text(id(lbl_printer_sel), np > 0 ? "Select printer" : "No printers");
-              lv_obj_set_style_text_color(id(lbl_printer_sel_icon), lv_color_hex(0x666688), LV_PART_MAIN);
+              lv_obj_set_style_text_color(id(lbl_printer_sel_icon), lv_color_hex(0xAAAACC), LV_PART_MAIN);
             }
             // Quick-settings Printer tile. It lives here, in the block that
             // runs every tick, rather than inside the AMS dirty-check above:
@@ -3214,7 +3214,7 @@ script:
                   LV_PART_MAIN);
             } else {
               lv_label_set_text(id(qs_printer_sub), "No printers");
-              lv_obj_set_style_text_color(id(qs_printer_icon), lv_color_hex(0x666688), LV_PART_MAIN);
+              lv_obj_set_style_text_color(id(qs_printer_icon), lv_color_hex(0xAAAACC), LV_PART_MAIN);
             }
 
             // Quick-settings Power-plug tile — shown whenever there is any
@@ -3236,13 +3236,13 @@ script:
               }
               lv_label_set_text(id(qs_plug_sub), plug_on ? "On" : "Off");
               lv_obj_set_style_text_color(id(qs_plug_icon),
-                  plug_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0x666688),
+                  plug_on ? lv_color_hex(0x4CAF50) : lv_color_hex(0xAAAACC),
                   LV_PART_MAIN);
             } else if (!s.plugs.empty()) {
               lv_obj_set_hidden(id(qs_tile_plug), false);
               lv_label_set_text(id(qs_plug_sub), "Plugs");
               lv_obj_set_style_text_color(id(qs_plug_icon),
-                  lv_color_hex(0x666688), LV_PART_MAIN);
+                  lv_color_hex(0xAAAACC), LV_PART_MAIN);
             } else {
               lv_obj_set_hidden(id(qs_tile_plug), true);
             }

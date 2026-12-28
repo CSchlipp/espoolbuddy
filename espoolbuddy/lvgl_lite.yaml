@@ -319,7 +319,7 @@ lvgl:
                                 - label:
                                     text: "\U000F0396"
                                     text_font: mdi_lite_48
-                                    text_color: 0x7070A8
+                                    text_color: 0xAAAACC
                                 - label:
                                     id: lite_waiting_text
                                     width: 100%
@@ -497,7 +497,7 @@ lvgl:
                                     y: -2
                                     text: "\U000F01D9"
                                     text_font: mdi_lite_24
-                                    text_color: 0x9A9AC0
+                                    text_color: 0xAAAACC
 
                           # ---- Unlinked tag (full UI: nfc_unlinked_panel). Tap → actions ----
                           - obj:
@@ -588,7 +588,7 @@ lvgl:
                                     y: -2
                                     text: "\U000F01D9"
                                     text_font: mdi_lite_24
-                                    text_color: 0x9A9AC0
+                                    text_color: 0xAAAACC
 
                     # ---- Action area (full UI: action rows / assign banner) ----
                     - obj:
@@ -787,7 +787,7 @@ lvgl:
                                             bambuddy->set_selected_printer(nx);
                                         - script.execute: lite_refresh
                                     widgets:
-                                      - label: {id: lite_printer_icon, text: "\U000F042B", text_font: mdi_30, text_color: 0x9A9AC0}
+                                      - label: {id: lite_printer_icon, text: "\U000F042B", text_font: mdi_30, text_color: 0xAAAACC}
                                       - label: {text: "Printer", text_font: lite_16, text_color: 0xDDDDEE}
                                       - label: {id: lite_printer_name, width: 100%, height: 17, text: "No printers", text_font: lite_14,
                                                 text_color: 0xD2D2E0, text_align: CENTER, long_mode: DOT}
@@ -817,7 +817,7 @@ lvgl:
                                               bambuddy->toggle_power_plug();
                                         - script.execute: lite_refresh
                                     widgets:
-                                      - label: {id: lite_plug_icon, text: "\U000F06A5", text_font: mdi_30, text_color: 0x9A9AC0}
+                                      - label: {id: lite_plug_icon, text: "\U000F06A5", text_font: mdi_30, text_color: 0xAAAACC}
                                       - label: {text: "Power", text_font: lite_16, text_color: 0xDDDDEE}
                                       - label: {id: lite_plug_sub, width: 100%, height: 17, text: "-", text_font: lite_14,
                                                 text_color: 0xD2D2E0, text_align: CENTER, long_mode: DOT}
