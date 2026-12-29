@@ -86,7 +86,7 @@ obj:
           then:
             - lambda: |-
                 // Near the end of the rows built so far: add the next ones.
-                if (id(shelf_building) || id(shelf_browse) || id(shelf_built) == 0) return;
+                if (id(shelf_building) || id(shelf_built) == 0) return;
                 if (lv_obj_get_scroll_bottom(id(shelf_rows)) > 120) return;
                 id(shelf_building) = true;
                 id(shelf_add_rows).execute();

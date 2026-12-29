@@ -155,7 +155,10 @@ globals:
     type: std::string
     restore_value: no
     initial_value: '""'
-  - id: shelf_built          # spool rows built so far (shelf_add_rows)
+  - id: shelf_locations      # the rows of the list of locations (render_shelf)
+    type: std::vector<bambuddy_api::LocationRow>
+    restore_value: no
+  - id: shelf_built          # rows built so far (shelf_add_rows)
     type: int
     initial_value: "0"
   - id: shelf_building       # rows are being rebuilt: ignore the scroll events that causes
@@ -832,6 +835,9 @@ script:
       - delay: 1ms
       - lambda: |-
           if (id(active_tab) != 4) return;
+          id(shelf_building) = true;
+          lv_obj_scroll_to_y(id(shelf_rows), 0, LV_ANIM_OFF);  // before building: see render_shelf
+          id(shelf_building) = false;
           id(shelf_browse) = id(shelf_kind) == bambuddy_api::LocationView::CLOSED;
           lv_obj_set_hidden(id(shelf_back_icon), id(shelf_browse));
           lv_obj_set_clickable(id(shelf_back_btn), !id(shelf_browse));
@@ -846,7 +852,6 @@ script:
                                          id(shelf_name));
             id(shelf_tick).execute();
           }
-          lv_obj_scroll_to_y(id(shelf_rows), 0, LV_ANIM_OFF);
 
   # Called on every tab switch: stop reading the list and free the rows.
   - id: shelf_close
@@ -915,43 +920,11 @@ script:
             lv_obj_set_style_text_color(l, lv_color_hex(0xBBBBCC), 0);
             lv_obj_set_style_pad_top(l, 24, 0);
           };
-          bool retry = false;
+          bool retry = false, spools = false;
           if (id(shelf_browse)) {
             const auto s = bambuddy->snapshot();
-            // A location, or a group: every location below a shared name.
-            auto add = [parent](int indent, const std::string &label, int count, int kind, int loc,
-                                const std::string &name) {
-              struct Target { int kind; int loc; std::string name; };
-              lv_obj_t *row = lv_button_create(parent);
-              lv_obj_add_style(row, id(sty_card), 0);
-              lv_obj_set_width(row, lv_pct(100));
-              lv_obj_set_height(row, 40);
-              lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-              lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-              lv_obj_set_style_pad_left(row, 12 + 20 * indent, 0);
-              lv_obj_set_style_pad_right(row, 12, 0);
-              lv_obj_set_style_pad_column(row, 8, 0);
-              lv_obj_set_style_shadow_width(row, 0, 0);
-              lv_obj_t *l = lv_label_create(row);
-              lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-              lv_label_set_text(l, label.c_str());
-              lv_obj_set_height(l, 20);
-              lv_obj_set_flex_grow(l, 1);
-              lv_obj_set_style_text_color(l, lv_color_hex(0xDDDDEE), 0);
-              if (count >= 0) {
-                lv_obj_t *c = lv_label_create(row);
-                lv_label_set_text(c, std::to_string(count).c_str());
-                lv_obj_set_style_text_color(c, lv_color_hex(0xBBBBCC), 0);
-              }
-              auto *target = new Target{kind, loc, name};
-              lv_obj_add_event_cb(row, [](lv_event_t *e) {
-                const auto *t = (Target *) lv_event_get_user_data(e);
-                id(shelf_goto).execute(t->kind, t->loc, t->name);
-              }, LV_EVENT_CLICKED, target);
-              lv_obj_add_event_cb(row, [](lv_event_t *e) {
-                delete (Target *) lv_event_get_user_data(e);
-              }, LV_EVENT_DELETE, target);
-            };
+            auto &rows = id(shelf_locations);
+            rows.clear();
             using Locs = std::vector<const bambuddy_api::StorageLocation *>;
             // locs all start with the name parent_len long; show them as groups
             // of what follows it, in Bambuddy's order.
@@ -964,8 +937,8 @@ script:
                   (bambuddy_api::location_in_group(l->name, first.substr(0, len)) ? in : out).push_back(l);
                 if (in.size() == 1) {
                   const auto *l = in[0];
-                  add(indent, l->name.substr(parent_len), l->spool_count,
-                      bambuddy_api::LocationView::LOCATION, l->id, l->name);
+                  rows.push_back({indent, l->name.substr(parent_len), l->spool_count,
+                                  bambuddy_api::LocationView::LOCATION, l->id, l->name});
                 } else {
                   // Go down as far as they all share.
                   while (len < first.size()) {
@@ -979,13 +952,13 @@ script:
                   const std::string name = first.substr(0, len);
                   int count = 0;
                   for (const auto *l : in) count += l->spool_count;
-                  add(indent, name.substr(parent_len) + " (all)", count,
-                      bambuddy_api::LocationView::GROUP, 0, name);
+                  rows.push_back({indent, name.substr(parent_len) + " (all)", count,
+                                  bambuddy_api::LocationView::GROUP, 0, name});
                   Locs below;
                   for (const auto *l : in) {
                     if (l->name.size() > len) below.push_back(l);
-                    else add(indent + 1, l->name.substr(parent_len), l->spool_count,
-                             bambuddy_api::LocationView::LOCATION, l->id, l->name);
+                    else rows.push_back({indent + 1, l->name.substr(parent_len), l->spool_count,
+                                         bambuddy_api::LocationView::LOCATION, l->id, l->name});
                   }
                   list(below, len + 3, indent + 1);
                 }
@@ -996,7 +969,7 @@ script:
             for (const auto &l : s.storage_locations) all.push_back(&l);
             list(all, 0, 0);
             if (all.empty()) message("No storage locations found.");
-            else add(0, "No location", -1, bambuddy_api::LocationView::UNASSIGNED, 0, "No location");
+            else rows.push_back({0, "No location", -1, bambuddy_api::LocationView::UNASSIGNED, 0, "No location"});
           } else {
             const auto v = bambuddy->get_location_view();
             if (v.state == bambuddy_api::LocationView::LOADING) message("Loading...");
@@ -1004,14 +977,15 @@ script:
               message("Couldn't load the spools.");
               retry = true;
             } else if (v.total == 0) message("No spools here");
-            else {
-              // Until nothing is added: the list may have changed since v was read.
-              int before;
-              do {
-                before = id(shelf_built);
-                id(shelf_add_rows).execute();
-              } while (id(shelf_built) < need && id(shelf_built) > before);
-            }
+            else spools = true;
+          }
+          if (spools || (id(shelf_browse) && !id(shelf_locations).empty())) {
+            // Until nothing is added: the spools may have changed since v was read.
+            int before;
+            do {
+              before = id(shelf_built);
+              id(shelf_add_rows).execute();
+            } while (id(shelf_built) < need && id(shelf_built) > before);
           }
           lv_obj_set_hidden(id(shelf_retry_btn), !retry);
           lv_obj_update_layout(parent);
@@ -1019,12 +993,16 @@ script:
           id(shelf_building) = false;
           if (id(shelf_built) > 0) id(shelf_fill).execute();
 
-  # Build the next rows of the spool list: a few at a time, first until the
+  # Build the next rows of the list: a few at a time, first until the
   # screen is full (shelf_fill), then while scrolling. A row takes a WT32-SC01
   # Plus some 25 ms, so a screenful in one go would freeze it noticeably.
   - id: shelf_add_rows
     then:
       - lambda: |-
+          if (id(shelf_browse)) {
+            id(shelf_add_locations).execute();
+            return;
+          }
           lv_obj_t *parent = id(shelf_rows);
           const auto spools = bambuddy->get_location_spools();
           const int from = id(shelf_built);
@@ -1131,6 +1109,43 @@ script:
             lv_obj_set_style_text_color(l, lv_color_hex(0xBBBBCC), 0);
           }
 
+  # The same for the list of locations.
+  - id: shelf_add_locations
+    then:
+      - lambda: |-
+          lv_obj_t *parent = id(shelf_rows);
+          const int from = id(shelf_built);
+          const int to = std::min(from + 3, (int) id(shelf_locations).size());
+          for (int i = from; i < to; i++) {
+            const auto &r = id(shelf_locations)[i];
+            lv_obj_t *row = lv_button_create(parent);
+            lv_obj_add_style(row, id(sty_card), 0);
+            lv_obj_set_width(row, lv_pct(100));
+            lv_obj_set_height(row, 40);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_left(row, 12 + 20 * r.indent, 0);
+            lv_obj_set_style_pad_right(row, 12, 0);
+            lv_obj_set_style_pad_column(row, 8, 0);
+            lv_obj_set_style_shadow_width(row, 0, 0);
+            lv_obj_t *l = lv_label_create(row);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+            lv_label_set_text(l, r.label.c_str());
+            lv_obj_set_height(l, 20);
+            lv_obj_set_flex_grow(l, 1);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xDDDDEE), 0);
+            if (r.count >= 0) {
+              lv_obj_t *c = lv_label_create(row);
+              lv_label_set_text(c, std::to_string(r.count).c_str());
+              lv_obj_set_style_text_color(c, lv_color_hex(0xBBBBCC), 0);
+            }
+            lv_obj_add_event_cb(row, [](lv_event_t *e) {
+              const auto r = id(shelf_locations)[(int)(intptr_t) lv_event_get_user_data(e)];
+              id(shelf_goto).execute(r.kind, r.location_id, r.name);
+            }, LV_EVENT_CLICKED, (void*)(intptr_t) i);
+          }
+          id(shelf_built) = to;
+
   # Fill the rest of the screen, with time to draw and handle touches between.
   - id: shelf_fill
     mode: restart
@@ -1140,7 +1155,7 @@ script:
           then:
             - delay: 10ms
             - lambda: |-
-                if (id(active_tab) != 4 || id(shelf_browse) || id(shelf_built) == 0) return;
+                if (id(active_tab) != 4 || id(shelf_built) == 0) return;
                 if (id(shelf_built) > ${screen_height} / 40) return;
                 id(shelf_building) = true;
                 id(shelf_add_rows).execute();

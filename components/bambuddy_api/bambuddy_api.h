@@ -427,6 +427,16 @@ struct LocationView {
   static constexpr size_t MAX_SPOOLS = 90;
 };
 
+/** A row of the list of storage locations: a location, or a group of them. */
+struct LocationRow {
+  int indent;
+  std::string label;
+  int count;  // spools, -1 if unknown
+  LocationView::Kind kind;
+  int location_id;
+  std::string name;
+};
+
 // Whether a location name is `prefix` itself or a level below it.
 inline bool location_in_group(const std::string &name, const std::string &prefix) {
   return name.compare(0, prefix.size(), prefix) == 0 &&
