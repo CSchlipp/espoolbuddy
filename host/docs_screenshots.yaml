@@ -68,6 +68,21 @@ esphome:
         - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 0), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: storage-spool}
+        - lambda: 'lv_obj_set_hidden(id(shelf_spool_modal), true);'
+        - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        # The Garage (all) group, then the tag button of one of its shelves
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 3), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-group}
+        - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 4), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - lambda: 'lv_obj_send_event(id(shelf_tag_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-link}
+        - lambda: 'lv_obj_send_event(id(location_link_cancel_btn), LV_EVENT_CLICKED, nullptr);'
 
         # ==== Weighing (Scale tab) ====
         - lambda: 'id(active_tab) = 2;'
@@ -179,6 +194,9 @@ esphome:
 
         # "Link to Location" -> location picker in link mode (full UI only)
         - lambda: 'lv_obj_send_event(id(btn_link_location), LV_EVENT_CLICKED, nullptr);'
+        - delay: 200ms
+        # Down to Shelf A, the last row, which has a tag
+        - lambda: 'lv_obj_scroll_to_view_recursive(lv_obj_get_child(id(location_pick_rows), -1), LV_ANIM_OFF);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: location-link}
         - lambda: 'lv_obj_send_event(id(location_pick_cancel_btn), LV_EVENT_CLICKED, nullptr);'
@@ -304,12 +322,5 @@ esphome:
         - lambda: 'lv_obj_set_hidden(id(content_features), false);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: settings-features}
-        - lambda: |-
-            lv_obj_set_hidden(id(content_features), true);
-            lv_obj_set_hidden(id(content_storage), false);
-            id(render_storage_locations).execute();
-        - delay: 1200ms
-        - snapshot.take: {id: main_display, filename: settings-storage}
-
         - delay: 500ms
         - lambda: 'exit(0);'

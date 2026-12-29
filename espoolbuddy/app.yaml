@@ -345,7 +345,6 @@ script:
           lv_obj_set_hidden(id(content_sleep), true);
           lv_obj_set_hidden(id(content_system), true);
           lv_obj_set_hidden(id(content_features), true);
-          lv_obj_set_hidden(id(content_storage), true);
 
   # Quick Settings drawer. Its position is translate_y: 0 fully open, -qs_height
   # fully hidden, animated between the two by the scripts below.
@@ -546,138 +545,24 @@ script:
           lv_obj_set_style_text_color(id(lbl_clearloc_on),
               on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
 
-  # Build the Storage Locations settings list from scratch every time
-  # storage_locations changes (see the generation-diff check in the interval
-  # lambda below). Unlike every other list in this app (spool picker, AMS
-  # grid), row widgets are created/destroyed here in C++ rather than
-  # hand-unrolled in YAML with a fixed cap — the location count isn't
-  # knowable at YAML-authoring time. Only this list, the location picker, the
-  # storage view and the smart-plug popup do this; it is not meant to become a general pattern.
-  - id: render_storage_locations
+  # The list of storage locations changed (generation check in the interval
+  # below): show or hide what only makes sense with locations, and redraw what
+  # shows them.
+  - id: storage_locations_changed
     then:
       - lambda: |-
-          lv_obj_t *parent = id(content_storage_rows);
-          lv_obj_clean(parent);  // drop everything built on the previous call
-          auto snap = bambuddy->snapshot();
-          // Without storage locations there is nothing to clear on load.
-          lv_obj_set_hidden(id(row_clearloc_toggle), snap.storage_locations.empty());
-          // Nor anything to show on the Storage tab.
-          lv_obj_set_hidden(id(nav_storage), snap.storage_locations.empty());
-          if (snap.storage_locations.empty() && id(active_tab) == 4) {
+          const bool none = bambuddy->snapshot().storage_locations.empty();
+          // Without storage locations there is nothing to clear on load ...
+          lv_obj_set_hidden(id(row_clearloc_toggle), none);
+          // ... nor to show on the Storage tab.
+          lv_obj_set_hidden(id(nav_storage), none);
+          if (none && id(active_tab) == 4) {
             id(active_tab) = 0;
             id(apply_tab).execute();
           }
-          // Building the rows takes a while: only when they can be seen.
-          // Opening the screen runs this again.
-          if (lv_obj_is_hidden(id(content_storage))) return;
-          if (snap.storage_locations.empty()) {
-            lv_obj_t *empty_lbl = lv_label_create(parent);
-            lv_label_set_text(empty_lbl,
-                snap.storage_locations_loading ? "Loading..." : "No storage locations found.");
-            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0x8888AA), LV_PART_MAIN);
-            return;
-          }
-          for (const auto &loc : snap.storage_locations) {
-            bool linked = !loc.identifier.empty();
-
-            lv_obj_t *row = lv_obj_create(parent);
-            lv_obj_add_style(row, id(sty_card), 0);
-            lv_obj_set_width(row, lv_pct(100));
-            lv_obj_set_height(row, 44);
-            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-            lv_obj_set_style_pad_left(row, 12, 0);
-            lv_obj_set_style_pad_right(row, 8, 0);
-            lv_obj_set_style_pad_column(row, 8, 0);
-            lv_obj_set_scrollable(row, false);
-
-            // The row opens the location on the Storage tab.
-            lv_obj_set_clickable(row, true);
-            lv_obj_add_event_cb(row, [](lv_event_t *e) {
-              const int loc_id = (int)(intptr_t) lv_event_get_user_data(e);
-              const auto s = bambuddy->snapshot();
-              for (const auto &l : s.storage_locations)
-                if (l.id == loc_id) id(shelf_goto).execute(bambuddy_api::LocationView::LOCATION, l.id, l.name);
-            }, LV_EVENT_CLICKED, (void*)(intptr_t) loc.id);
-
-            // Name + spool count, stacked, sharing the remaining width.
-            lv_obj_t *info = lv_obj_create(row);
-            lv_obj_set_clickable(info, false);
-            lv_obj_set_style_bg_opa(info, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_width(info, 0, 0);
-            lv_obj_set_style_pad_all(info, 0, 0);
-            lv_obj_set_flex_grow(info, 1);
-            lv_obj_set_height(info, LV_SIZE_CONTENT);
-            lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_style_pad_row(info, 1, 0);
-            lv_obj_set_scrollable(info, false);
-            lv_obj_t *name_lbl = lv_label_create(info);
-            lv_label_set_text(name_lbl, loc.name.c_str());
-            lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xDDDDEE), 0);
-            char sub[24];
-            snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
-            lv_obj_t *count_lbl = lv_label_create(info);
-            lv_label_set_text(count_lbl, sub);
-            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0x8888AA), 0);
-
-            lv_obj_t *more = lv_label_create(row);
-            lv_label_set_text(more, "\U000F0142");
-            lv_obj_set_style_text_font(more, id(mdi_24), 0);
-            lv_obj_set_style_text_color(more, lv_color_hex(0xAAAACC), 0);
-
-            // "Linked" badge — same style as the NFC spool-detail badge.
-            if (linked) {
-              lv_obj_t *badge = lv_obj_create(row);
-              lv_obj_add_style(badge, id(sty_location_badge), 0);
-              lv_obj_set_width(badge, LV_SIZE_CONTENT);
-              lv_obj_set_height(badge, 22);
-              lv_obj_set_style_pad_left(badge, 8, 0);
-              lv_obj_set_style_pad_right(badge, 8, 0);
-              lv_obj_set_scrollable(badge, false);
-              lv_obj_set_clickable(badge, false);
-              lv_obj_t *badge_lbl = lv_label_create(badge);
-              lv_label_set_text(badge_lbl, "Linked");
-              lv_obj_set_style_text_color(badge_lbl, lv_color_hex(0x5B2C87), 0);
-              lv_obj_center(badge_lbl);
-            }
-
-            // Action button — Scan to Link / Unlink. The location id travels
-            // as the event's user_data so the (stateless, non-capturing)
-            // callback below can look the location back up by id.
-            lv_obj_t *btn = lv_button_create(row);
-            lv_obj_set_width(btn, 96);
-            lv_obj_set_height(btn, 32);
-            lv_obj_add_style(btn, id(sty_card), 0);
-            lv_obj_t *btn_lbl = lv_label_create(btn);
-            lv_label_set_text(btn_lbl, linked ? "Unlink" : "Scan to Link");
-            lv_obj_set_style_text_color(btn_lbl, linked ? lv_color_hex(0xFF8888) : lv_color_hex(0x4ECDC4), 0);
-            lv_obj_center(btn_lbl);
-            lv_obj_add_event_cb(btn, [](lv_event_t *e) {
-              int loc_id = (int)(intptr_t) lv_event_get_user_data(e);
-              auto s = bambuddy->snapshot();
-              bool is_linked = false;
-              std::string loc_name;
-              for (const auto &l : s.storage_locations) {
-                if (l.id == loc_id) { is_linked = !l.identifier.empty(); loc_name = l.name; break; }
-              }
-              if (is_linked) {
-                id(confirm_location_id) = loc_id;
-                id(confirm_open).execute(4, std::string("Unlink this tag from its storage location?"),
-                                         std::string("Unlink"));
-              } else {
-                bambuddy->begin_link_location_tag(loc_id);
-                // Shown immediately rather than waiting for the next interval
-                // tick to pick up location_link_pending_id — that tick still
-                // runs (see below) and keeps this in sync afterward (e.g. it
-                // hides the modal again once a tag is actually scanned, or
-                // switches it into the "Already Linked" conflict message).
-                std::string msg = "Present the tag to link it to \"" + loc_name + "\".";
-                lv_label_set_text(id(location_link_title), "Waiting for tag...");
-                lv_label_set_text(id(location_link_msg), msg.c_str());
-                lv_obj_set_hidden(id(location_link_modal), false);
-              }
-            }, LV_EVENT_CLICKED, (void*)(intptr_t) loc.id);
-          }
+          if (!lv_obj_is_hidden(id(location_pick_modal))) id(render_location_pick).execute();
+          if (id(shelf_browse)) id(render_shelf).execute();
+          id(update_shelf_tag).execute();
 
   # Open the location picker (location_pick_modal in lvgl.yaml) from the
   # location badge, for the spool shown on the NFC tab.
@@ -719,8 +604,10 @@ script:
           lv_obj_scroll_to_y(id(location_pick_rows), 0, LV_ANIM_OFF);
 
   # Rows of the location picker: "None", then every location by name, the
-  # spool's current one outlined and scrolled into view. Built at runtime for the same reason as
-  # render_storage_locations above. Tapping a row moves the spool and closes.
+  # spool's current one outlined and scrolled into view. Built at runtime
+  # because the number of locations isn't known when the YAML is written.
+  # Only this list, the storage view and the smart-plug popup do that, instead
+  # of a fixed number of rows shown and hidden; it is not a general pattern. Tapping a row moves the spool and closes.
   # In link mode there is no "None", a location that has a tag says so, and
   # replacing that tag is confirmed first (confirm_action 6).
   - id: render_location_pick
@@ -804,7 +691,7 @@ script:
   # ---- Storage view (content_shelf, lvgl/storage_view.yaml) ----
   # The Storage tab: two lists in one panel, the storage locations
   # (shelf_browse) and the spools of the one picked. Rows are built at
-  # runtime, as in render_storage_locations above, for the same reason.
+  # runtime, as in render_location_pick above, for the same reason.
   #
   # Show a location, or a group of them, from wherever the user is.
   # kind: bambuddy_api::LocationView::Kind, CLOSED for the list of locations.
@@ -841,6 +728,7 @@ script:
           id(shelf_browse) = id(shelf_kind) == bambuddy_api::LocationView::CLOSED;
           lv_obj_set_hidden(id(shelf_back_icon), id(shelf_browse));
           lv_obj_set_clickable(id(shelf_back_btn), !id(shelf_browse));
+          id(update_shelf_tag).execute();
           if (id(shelf_browse)) {
             bambuddy->close_location_view();
             bambuddy->request_storage_locations();
@@ -851,6 +739,39 @@ script:
             bambuddy->open_location_view((bambuddy_api::LocationView::Kind) id(shelf_kind), id(shelf_loc),
                                          id(shelf_name));
             id(shelf_tick).execute();
+          }
+
+  # The tag button in the header, for a single location: teal when it has a tag.
+  - id: update_shelf_tag
+    then:
+      - lambda: |-
+          const bool one = id(shelf_kind) == bambuddy_api::LocationView::LOCATION;
+          lv_obj_set_hidden(id(shelf_tag_btn), !one);
+          if (!one) return;
+          bool linked = false;
+          for (const auto &l : bambuddy->snapshot().storage_locations)
+            if (l.id == id(shelf_loc)) linked = !l.identifier.empty();
+          lv_obj_set_style_text_color(id(shelf_tag_icon), lv_color_hex(linked ? 0x4ECDC4 : 0xAAAACC), LV_PART_MAIN);
+
+  # Tapped: wait for a tag to link to the location, or ask before unlinking it.
+  - id: shelf_tag_tap
+    then:
+      - lambda: |-
+          if (id(shelf_kind) != bambuddy_api::LocationView::LOCATION) return;
+          for (const auto &l : bambuddy->snapshot().storage_locations) {
+            if (l.id != id(shelf_loc)) continue;
+            if (!l.identifier.empty()) {
+              id(confirm_location_id) = l.id;
+              id(confirm_open).execute(4, "Unlink the tag from \"" + l.name + "\"?", std::string("Unlink"));
+              return;
+            }
+            bambuddy->begin_link_location_tag(l.id);
+            // Shown right away; the interval below then keeps it in sync: it
+            // closes once a tag is linked, or says it is already linked.
+            lv_label_set_text(id(location_link_title), "Waiting for tag...");
+            lv_label_set_text(id(location_link_msg), ("Present the tag to link it to \"" + l.name + "\".").c_str());
+            lv_obj_set_hidden(id(location_link_modal), false);
+            return;
           }
 
   # Called on every tab switch: stop reading the list and free the rows.
@@ -931,18 +852,18 @@ script:
             std::function<void(Locs, size_t, int)> list = [&](Locs locs, size_t parent_len, int indent) {
               while (!locs.empty()) {
                 const std::string &first = locs[0]->name;
-                size_t len = std::min(first.find(" / ", parent_len), first.size());
+                size_t len = std::min(bambuddy_api::location_level_end(first, parent_len), first.size());
                 Locs in, out;
                 for (const auto *l : locs)
                   (bambuddy_api::location_in_group(l->name, first.substr(0, len)) ? in : out).push_back(l);
                 if (in.size() == 1) {
                   const auto *l = in[0];
                   rows.push_back({indent, l->name.substr(parent_len), l->spool_count,
-                                  bambuddy_api::LocationView::LOCATION, l->id, l->name});
+                                  bambuddy_api::LocationView::LOCATION, l->id, l->name, !l->identifier.empty()});
                 } else {
                   // Go down as far as they all share.
                   while (len < first.size()) {
-                    const size_t next = std::min(first.find(" / ", len + 3), first.size());
+                    const size_t next = std::min(bambuddy_api::location_level_end(first, len + 3), first.size());
                     bool shared = true;
                     for (const auto *l : in)
                       shared &= bambuddy_api::location_in_group(l->name, first.substr(0, next));
@@ -958,7 +879,7 @@ script:
                   for (const auto *l : in) {
                     if (l->name.size() > len) below.push_back(l);
                     else rows.push_back({indent + 1, l->name.substr(parent_len), l->spool_count,
-                                         bambuddy_api::LocationView::LOCATION, l->id, l->name});
+                                         bambuddy_api::LocationView::LOCATION, l->id, l->name, !l->identifier.empty()});
                   }
                   list(below, len + 3, indent + 1);
                 }
@@ -1005,6 +926,7 @@ script:
           }
           lv_obj_t *parent = id(shelf_rows);
           const auto spools = bambuddy->get_location_spools();
+          const bool group = id(shelf_kind) == bambuddy_api::LocationView::GROUP;
           const int from = id(shelf_built);
           const int to = std::min(from + 3, (int) spools.size());
           for (int i = from; i < to; i++) {
@@ -1046,8 +968,45 @@ script:
               return l;
             };
             label(sp.material.empty() ? "Spool" : sp.material, text, false, 62, 0);
-            label(sp.color_name.empty() ? sp.subtype : sp.color_name, text, false, 0, 3);
-            label(sp.brand, dim, true, 0, 2);
+            label(sp.color_name.empty() ? sp.subtype : sp.color_name, text, false, 0, group ? 1 : 3);
+            lv_obj_t *brand = label(sp.brand, dim, true, 0, group ? 1 : 2);
+            if (group) {
+              // Which of the group's locations, below the brand: the levels
+              // after the group's name, without the leading ones that don't fit.
+              const std::string &top = id(shelf_name);
+              std::string where = sp.location;
+              if (where.size() > top.size() + 3 && bambuddy_api::location_in_group(where, top))
+                where.erase(0, top.size() + 3);
+              else
+                for (size_t cut; (cut = bambuddy_api::location_level_end(where)) != std::string::npos;)
+                  where.erase(0, cut + 3);
+              lv_obj_t *box = lv_obj_create(row);
+              lv_obj_set_height(box, 30);
+              lv_obj_set_flex_grow(box, 1);
+              lv_obj_set_style_pad_all(box, 0, 0);
+              lv_obj_set_style_border_width(box, 0, 0);
+              lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+              lv_obj_set_clickable(box, false);
+              lv_obj_set_scrollable(box, false);
+              lv_obj_set_parent(brand, box);
+              lv_obj_set_width(brand, lv_pct(100));
+              lv_obj_t *l = lv_label_create(box);
+              lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+              lv_obj_set_style_text_font(l, id(roboto_12), 0);
+              lv_obj_set_style_text_color(l, lv_color_hex(text), 0);
+              lv_obj_set_size(l, lv_pct(100), 15);
+              lv_obj_set_y(l, 15);
+              // The columns: what the fixed widths (and 6 gaps, the padding) leave, halved.
+              const int avail = (lv_obj_get_content_width(parent) - 20 - 48 - 20 - 62 - 36 - 88) / 2;
+              while (true) {
+                lv_point_t sz;
+                lv_text_get_size(&sz, where.c_str(), id(roboto_12)->get_lv_font(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                const size_t cut = bambuddy_api::location_level_end(where);
+                if (sz.x <= avail || cut == std::string::npos) break;
+                where.erase(0, cut + 3);
+              }
+              lv_label_set_text(l, where.c_str());
+            }
             lv_obj_set_style_text_align(label("#" + std::to_string(sp.id), dim, true, 36, 0),
                                         LV_TEXT_ALIGN_RIGHT, 0);
             const int pct = sp.remaining_pct();
@@ -1134,6 +1093,12 @@ script:
             lv_obj_set_height(l, 20);
             lv_obj_set_flex_grow(l, 1);
             lv_obj_set_style_text_color(l, lv_color_hex(0xDDDDEE), 0);
+            if (r.linked) {
+              lv_obj_t *i = lv_label_create(row);
+              lv_label_set_text(i, "\U000F0396");
+              lv_obj_set_style_text_font(i, id(mdi_24), 0);
+              lv_obj_set_style_text_color(i, lv_color_hex(0xAAAACC), 0);
+            }
             if (r.count >= 0) {
               lv_obj_t *c = lv_label_create(row);
               lv_label_set_text(c, std::to_string(r.count).c_str());
@@ -1216,7 +1181,7 @@ script:
 
   # Build the "all smart plugs" popup list from scratch every time the plug
   # list changes (see the generation-diff check in the interval lambda) —
-  # same dynamic-rows-in-C++ pattern as render_storage_locations above, for
+  # same dynamic-rows-in-C++ pattern as render_location_pick above, for
   # the same reason: an unbounded, externally-managed list with no
   # reasonable static cap.
   - id: render_plug_list
@@ -2173,7 +2138,7 @@ script:
                   lv_point_t sz;
                   while (true) {
                     lv_text_get_size(&sz, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-                    size_t cut = text.find(" / ");
+                    size_t cut = bambuddy_api::location_level_end(text);
                     if (sz.x <= avail || cut == std::string::npos) break;
                     text.erase(0, cut + 3);
                   }
@@ -2632,15 +2597,12 @@ script:
             }
           }
 
-          // ---- Storage Locations: rebuild rows when the list changes ----
+          // ---- Storage locations: redraw when the list changes ----
           static uint32_t prev_loc_gen = 0;
           uint32_t loc_gen = s.storage_locations_generation;
           if (loc_gen != prev_loc_gen) {
             prev_loc_gen = loc_gen;
-            id(render_storage_locations).execute();
-            if (!lv_obj_is_hidden(id(location_pick_modal)))
-              id(render_location_pick).execute();
-            if (id(shelf_browse)) id(render_shelf).execute();
+            id(storage_locations_changed).execute();
           }
 
           // ---- Storage view ----

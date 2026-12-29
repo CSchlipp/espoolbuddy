@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <deque>
@@ -301,7 +302,8 @@ struct FilamentInfo {
   float label_weight_g = 0; // full spool filament weight (g)
   float weight_used_g = 0;  // filament consumed (g)
   float core_weight_g = 0;  // empty spool body weight (g)
-  std::string storage_location;  // location name, "" if unassigned
+  int location_id = 0;           // 0 if unassigned, or only known by name
+  std::string storage_location;  // as StorageLocation::name, "" if unassigned
 };
 
 /** One spool slot inside an AMS unit */
@@ -367,7 +369,7 @@ struct SpoolSummary {
 /** A Bambuddy storage location (shelf/bin), optionally linked to an NFC tag */
 struct StorageLocation {
   int id{0};
-  std::string name;
+  std::string name;        // with the locations it is in: "Garage / Shelf 2"
   std::string identifier;  // linked tag UID, "" if unlinked
   int spool_count{0};
   // Same purpose as SpoolSummary's — lets api_get_locations() skip
@@ -414,7 +416,7 @@ struct LocationView {
   enum Kind : uint8_t {
     CLOSED,
     LOCATION,    // one storage location (location_id)
-    GROUP,       // every location named `name` or below it (`name / ...`)
+    GROUP,       // every location named `name` or below it (`name / ...`, `name - ...`)
     UNASSIGNED,  // spools without a storage location
   } kind{CLOSED};
   enum State : uint8_t { LOADING, READY, FAILED } state{LOADING};
@@ -427,6 +429,12 @@ struct LocationView {
   static constexpr size_t MAX_SPOOLS = 90;
 };
 
+// A location name can have levels: "Garage / Shelf 1" or "Garage - Shelf 1".
+// Returns where the next separator (3 characters) starts, npos if there is none.
+inline size_t location_level_end(const std::string &name, size_t from = 0) {
+  return std::min(name.find(" / ", from), name.find(" - ", from));
+}
+
 /** A row of the list of storage locations: a location, or a group of them. */
 struct LocationRow {
   int indent;
@@ -435,12 +443,19 @@ struct LocationRow {
   LocationView::Kind kind;
   int location_id;
   std::string name;
+  bool linked{false};  // has an NFC tag
 };
 
 // Whether a location name is `prefix` itself or a level below it.
 inline bool location_in_group(const std::string &name, const std::string &prefix) {
   return name.compare(0, prefix.size(), prefix) == 0 &&
-         (name.size() == prefix.size() || name.compare(prefix.size(), 3, " / ") == 0);
+         (name.size() == prefix.size() || location_level_end(name, prefix.size()) == prefix.size());
+}
+
+// Whether a LocationView of this kind (its location_id, name) covers a location.
+inline bool location_in_view(const StorageLocation &loc, int kind, int location_id, const std::string &name) {
+  return kind == LocationView::LOCATION ? loc.id == location_id
+                                        : kind == LocationView::GROUP && location_in_group(loc.name, name);
 }
 
 /** A Bambuddy smart plug relevant to the current context (see
@@ -615,8 +630,8 @@ struct DisplayState {
   uint32_t ams_removed_toast_expiry_ms{0};
   std::string ams_removed_spool_desc;
 
-  // Storage locations. Refreshed periodically and on Storage Locations
-  // screen entry.
+  // Storage locations. Refreshed periodically and when the Storage
+  // tab shows the list.
   std::vector<StorageLocation> storage_locations;
   bool storage_locations_loading{false};
   uint32_t storage_locations_generation{0};
@@ -624,7 +639,7 @@ struct DisplayState {
   // view for location_tag_id each time the generation changes.
   int location_tag_id{0};
   uint32_t location_tag_generation{0};
-  // Set by the Storage Locations screen's "Scan to Link" button; the next
+  // Set by the tag button of a location on the Storage tab; the next
   // NFC scan links that tag's UID to this location instead of resolving it
   // as a spool tag. 0 = not in link mode.
   int location_link_pending_id{0};
@@ -1317,11 +1332,14 @@ class BambuddyAPIComponent : public Component {
   //   http_post_direct   full URL (scale→console push: short timeout, no
   //                      API key, failures logged at DEBUG since pushes
   //                      fail routinely while the console is offline)
+  //   on_data          — gets the body of a 2xx answer in pieces, as it
+  //                      arrives; response_body then stays empty
   // ------------------------------------------------------------------
   bool http_request(esp_http_client_method_t method, const std::string &url,
                     const std::string &json_body, std::string &response_body,
                     int timeout_ms, bool with_api_key, bool quiet,
-                    int *status = nullptr);
+                    int *status = nullptr,
+                    const std::function<void(const char *, int)> *on_data = nullptr);
   // Build <backend_url><prefix><path>, trimming a trailing '/' from backend_url.
   std::string backend_url_for(const char *prefix, const std::string &path) const;
   // status, if given, receives the HTTP status, or 0 when nothing answered.

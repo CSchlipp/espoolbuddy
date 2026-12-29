@@ -71,10 +71,7 @@ lvgl:
       radius: 6
     # Storage-location badge — dark purple bg/border/text, matching Bambuddy's
     # own UI convention for a linked location. First purple accent in the app.
-    # Used both by the static badge on the NFC spool-detail view (tab_nfc.yaml)
-    # and by the dynamically-built rows on the Storage Locations settings
-    # screen (render_storage_locations script, app.yaml), so both draw from
-    # one definition.
+    # Used by the badge on the NFC spool-detail view (tab_nfc.yaml).
     - id: sty_location_badge
       bg_color: 0xE4D4F7
       border_color: 0x5B2C87
@@ -490,28 +487,6 @@ lvgl:
                                                     - lambda: 'lv_obj_set_hidden(id(content_features), false);'
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "Features", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
-                                                  - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
-                                            - button:
-                                                id: btn_storage_page
-                                                grid_cell_row_pos: 2
-                                                grid_cell_column_pos: 0
-                                                styles: sty_card
-                                                scrollbar_mode: "OFF"
-                                                layout:
-                                                  type: flex
-                                                  flex_flow: row
-                                                  flex_align_cross: center
-                                                  flex_align_track: center
-                                                pad_left: 16
-                                                pad_right: 16
-                                                on_click:
-                                                  then:
-                                                    - lambda: |-
-                                                        lv_obj_set_hidden(id(content_storage), false);
-                                                        id(render_storage_locations).execute();
-                                                        bambuddy->request_storage_locations();
-                                                widgets:
-                                                  - label: {flex_grow: 1, text: "Storage Locations", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
                                                   - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
 
                                 # ---- App version (bottom-left; text set in apply_tab from
@@ -934,7 +909,7 @@ lvgl:
 
                                             # ---- Row: Clear Location on AMS Load (Off | On segments).
                                             #      Last row, hidden until Bambuddy has a storage
-                                            #      location (render_storage_locations) ----
+                                            #      location (storage_locations_changed) ----
                                             - obj:
                                                 id: row_clearloc_toggle
                                                 hidden: true
@@ -1373,85 +1348,6 @@ lvgl:
                                                       widgets:
                                                         - label: {id: lbl_wifi_off, text: "Off", text_font: roboto_16, pad_top: 4, text_color: 0x8888AA, align: CENTER}
 
-                                # ---- Storage Locations subpage (overlays full content_cfg
-                                #      area, same pattern as content_system/content_features/
-                                #      content_sleep). Rows are built
-                                #      dynamically in C++ (render_storage_locations script)
-                                #      rather than hand-unrolled here, since the location count
-                                #      isn't knowable at YAML-authoring time — see that script
-                                #      for the rendering code. ----
-                                - obj:
-                                    id: content_storage
-                                    width: 100%
-                                    height: 100%
-                                    bg_color: 0x12121A
-                                    bg_opa: COVER
-                                    border_width: 0
-                                    radius: 0
-                                    pad_all: 0
-                                    scrollbar_mode: "OFF"
-                                    hidden: true
-                                    layout:
-                                      type: flex
-                                      flex_flow: column
-                                      pad_row: 6
-                                    widgets:
-                                      # Header with back button
-                                      - obj:
-                                          width: 100%
-                                          height: 28
-                                          styles: sty_bar
-                                          scrollbar_mode: "OFF"
-                                          widgets:
-                                            - button:
-                                                width: 40
-                                                height: 28
-                                                bg_opa: TRANSP
-                                                border_width: 0
-                                                radius: 0
-                                                pad_all: 0
-                                                scrollbar_mode: "OFF"
-                                                on_click:
-                                                  then:
-                                                    - lambda: 'lv_obj_set_hidden(id(content_storage), true);'
-                                                widgets:
-                                                  - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
-                                            - label:
-                                                width: 100%
-                                                text: "Storage Locations"
-                                                text_font: roboto_20
-                                                pad_top: 5
-                                                text_color: 0x7B9EFF
-                                                text_align: CENTER
-                                                align: CENTER
-                                      # Separator
-                                      - obj:
-                                          width: 100%
-                                          height: 1
-                                          bg_color: 0x454572
-                                          bg_opa: COVER
-                                          border_width: 0
-                                          radius: 0
-                                          scrollbar_mode: "OFF"
-
-                                      # Rows built/torn down at runtime by render_storage_locations
-                                      # (app.yaml) — see that script. Empty here by design.
-                                      - obj:
-                                          id: content_storage_rows
-                                          width: 100%
-                                          flex_grow: 1
-                                          bg_opa: TRANSP
-                                          border_width: 0
-                                          pad_all: 0
-                                          pad_left: 8
-                                          pad_right: 8
-                                          scrollbar_mode: "AUTO"
-                                          layout:
-                                            type: flex
-                                            flex_flow: column
-                                            pad_row: 6
-                                          widgets: []
-
                           - !include lvgl/storage_view.yaml
 
                     # ---------------- BOTTOM NAV ----------------
@@ -1510,7 +1406,7 @@ lvgl:
                                     text_color: 0x8585B8
                                     align: CENTER
                           # Hidden until Bambuddy has a storage location
-                          # (render_storage_locations).
+                          # (storage_locations_changed).
                           - button:
                               id: nav_storage
                               flex_grow: 1
@@ -3002,8 +2898,8 @@ lvgl:
                                 - label: {id: keypad_enter_lbl, text: "Assign", text_font: roboto_16, text_color: 0x4CAF50, align: CENTER}
 
               # ================ LOCATION LINK MODAL ===========================
-              # Shown while "link mode" is armed (Storage Locations screen's
-              # "Scan to Link" button — bambuddy->begin_link_location_tag()).
+              # Shown while "link mode" is armed (the tag button of a location
+              # on the Storage tab — bambuddy->begin_link_location_tag()).
               # Visibility just mirrors display_state_.location_link_pending_id
               # > 0 every tick (interval lambda, app.yaml) rather than being
               # driven by a click, since the thing that closes it — a tag
@@ -3079,7 +2975,7 @@ lvgl:
               # bambuddy->snapshot().plugs the tile itself reads its single
               # plug's state from. Rows are built/torn down at runtime by
               # render_plug_list (app.yaml), same dynamic-rows idiom as
-              # content_storage_rows above; empty here by design. Deliberately
+              # shelf_rows (storage_view.yaml); empty here by design. Deliberately
               # has no auto-close on toggle — Close is the only way out, so
               # multiple plugs can be flipped one after another.
               #

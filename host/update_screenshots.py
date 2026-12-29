@@ -53,10 +53,11 @@ SHARED = [
 ]
 # Screens only one UI has.
 FULL_ONLY = ["ams", "ams-slot", "quick-settings", "nfc-picker",
-             "storage", "storage-spools", "storage-spool", "spool-keypad",
+             "storage", "storage-spools", "storage-spool", "storage-group",
+             "storage-link", "spool-keypad",
              "location-picker", "location-link",
              "tag-menu", "tag-write-waiting", "tag-write-done", "tag-chip",
-             "settings-features", "settings-storage"]
+             "settings-features"]
 LITE_ONLY = ["spool-actions", "unlinked-actions", "settings", "settings-more"]
 
 # (width, height, {snapshot name: output file name}, run config, output dir).

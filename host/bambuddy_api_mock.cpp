@@ -53,6 +53,11 @@ const DemoSpool STORED_SPOOLS[] = {
     {31, "PETG", "", "Polymaker", "1F6F54", "Forest Green", 1000, 370},
     {28, "PLA", "Silk", "eSUN", "B87333", "Copper", 1000, 1000},
     {25, "PA6", "CF", "Polymaker", "2B2B2B", "Black", 500, 145},
+    {22, "PLA", "Basic", "Bambu Lab", "0086D6", "Cyan", 1000, 930},
+    {21, "PLA", "Basic", "Bambu Lab", "F4EE2A", "Yellow", 1000, 560},
+    {19, "PETG", "", "Sunlu", "D32F2F", "Red", 1000, 1000},
+    {16, "ABS", "", "Polymaker", "E8E8E8", "White", 1000, 215},
+    {12, "ASA", "", "Polymaker", "37474F", "Dark Gray", 1000, 700},
 };
 
 // Spools created from tags ("Add to Inventory"), appended after the demo set.
@@ -81,7 +86,9 @@ const DemoSpool *find_demo_spool(int id) {
 // Where the demo spools are stored, matching the spool counts in setup().
 std::map<int, std::string> &spool_locations() {
   static std::map<int, std::string> locations = {
-      {33, "Shelf A"}, {31, "Shelf A"}, {28, "Shelf A"}, {39, "Shelf A"}, {25, "Dry Box"}, {37, "Dry Box"}};
+      {33, "Shelf A"}, {31, "Shelf A"}, {28, "Shelf A"}, {39, "Shelf A"}, {25, "Dry Box"}, {37, "Dry Box"},
+      {22, "Garage / Shelf 1"}, {21, "Garage / Shelf 1"}, {19, "Garage / Shelf 2"}, {16, "Garage / Shelf 2"},
+      {12, "Garage / Shelf 3"}};
   return locations;
 }
 
@@ -223,7 +230,10 @@ void BambuddyAPIComponent::setup() {
   ds.recent_spools_generation++;
   ds.storage_locations = {{1, "Shelf A", "04AABBCCDDEE01", 4},
                           {2, "Dry Box", "", 2},
-                          {3, "Drawer 3", "", 0}};
+                          {3, "Drawer 3", "", 0},
+                          {4, "Garage / Shelf 1", "", 2},
+                          {5, "Garage / Shelf 2", "", 2},
+                          {6, "Garage / Shelf 3", "", 1}};
   ds.storage_locations_generation++;
 }
 
