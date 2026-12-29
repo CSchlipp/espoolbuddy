@@ -10,6 +10,7 @@
 #include "esphome/components/hmac_sha256/hmac_sha256.h"
 
 #include <cstring>
+#include <strings.h>
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -1025,7 +1026,9 @@ bool BambuddyNFCComponent::ntag_read_pages(uint8_t target_num,
 std::string BambuddyNFCComponent::ntag_read_ndef(uint8_t target_num,
                                                  const std::vector<uint8_t> &uid,
                                                  bambuddy_api::TagFilamentInfo &info,
-                                                 std::vector<uint8_t> *area) {
+                                                 std::vector<uint8_t> *area,
+                                                 bool *complete) {
+  if (complete != nullptr) *complete = true;
   // NTAG data area starts at page 4; reads come in 16-byte (4-page) chunks.
   // The first chunk is enough to locate the NDEF Message TLV and its length;
   // only then is the rest of the message read, so a blank or tiny tag costs a
@@ -1036,6 +1039,7 @@ std::string BambuddyNFCComponent::ntag_read_ndef(uint8_t target_num,
   std::vector<uint8_t> mem(16);
   if (!ntag_read_pages_retry(target_num, uid, NTAG_DATA_PAGE, mem.data())) {
     ESP_LOGD(NFC_TAG, "NDEF read: page read failed");
+    if (complete != nullptr) *complete = false;
     return "";
   }
 
@@ -1083,6 +1087,7 @@ std::string BambuddyNFCComponent::ntag_read_ndef(uint8_t target_num,
     if (!ntag_read_pages_retry(target_num, uid, page, chunk)) {
       ESP_LOGW(NFC_TAG, "NDEF read: page %u read failed after %u attempts", page,
                (unsigned) NTAG_IO_ATTEMPTS);
+      if (complete != nullptr) *complete = false;
       break;  // parse what we have; records past the gap are skipped
     }
     mem.insert(mem.end(), chunk, chunk + 16);
@@ -1128,6 +1133,9 @@ std::string BambuddyNFCComponent::ntag_read_ndef(uint8_t target_num,
     if (payload_len > end - pos) {
       ESP_LOGW(NFC_TAG, "NDEF record '%s' claims %u payload bytes, only %u read",
                rtype.c_str(), (unsigned) payload_len, (unsigned) (end - pos));
+      // Still a filament tag, even if what it says is unknown.
+      if (tnf == 0x02 && strcasecmp(rtype.c_str(), "application/opentag3d") == 0)
+        fmt = "open_tag_3d";
       break;
     }
     ESP_LOGD(NFC_TAG, "NDEF record: TNF=0x%02X type='%s' payload=%u bytes",
@@ -1425,8 +1433,8 @@ void BambuddyNFCComponent::poll_once() {
     const bool same_tag =
         (state_ == NFCState::TAG_PRESENT && uid == current_uid_);
 
-    // A tag whose Bambu read failed is read again while it stays (see
-    // BAMBU_READ_WINDOW_MS); it has not been reported yet.
+    // A tag that was not read completely is read again while it stays (see
+    // TAG_READ_WINDOW_MS); it has not been reported yet.
     if (!same_tag || tag_report_pending_) {
       if (state_ == NFCState::TAG_PRESENT && !same_tag) {
         std::string old_uid = uid_to_hex(current_uid_);
@@ -1471,7 +1479,20 @@ void BambuddyNFCComponent::poll_once() {
       bambuddy_api::TagRawData raw;
       if (is_ntag_sak(sak)) {
         std::vector<uint8_t> area;
-        ndef_fmt = ntag_read_ndef(1, uid, tag_info, &area);
+        bool complete = true;
+        ndef_fmt = ntag_read_ndef(1, uid, tag_info, &area, &complete);
+        if (!complete && !tag_info.valid) {
+          // As for a failed Bambu read below: not reported yet, the next poll
+          // reads it again.
+          const uint32_t waited_ms = millis() - tag_arrived_ms_;
+          if (waited_ms < TAG_READ_WINDOW_MS) {
+            ESP_LOGD(NFC_TAG, "NDEF read of %s incomplete after %u ms, reading again",
+                     uid_str.c_str(), (unsigned) waited_ms);
+            return;
+          }
+          ESP_LOGW(NFC_TAG, "NDEF message of %s not fully read in %u ms, reporting it as it is",
+                   uid_str.c_str(), (unsigned) waited_ms);
+        }
         raw.ndef_hex = format_hex(area.data(), area.size());
         if (tag_info.valid) {
           ESP_LOGI(NFC_TAG,
@@ -1488,7 +1509,7 @@ void BambuddyNFCComponent::poll_once() {
         std::vector<std::pair<uint8_t, std::array<uint8_t, 16>>> blocks;
         const bool read_ok = read_bambu_blocks_retry(uid, blocks);
         const uint32_t waited_ms = millis() - tag_arrived_ms_;
-        if (!read_ok && waited_ms < BAMBU_READ_WINDOW_MS) {
+        if (!read_ok && waited_ms < TAG_READ_WINDOW_MS) {
           // Not reported yet: the next poll reads it again. If it leaves
           // first, its removal is not reported either.
           ESP_LOGD(NFC_TAG, "Bambu read of %s failed after %u ms, reading again",
