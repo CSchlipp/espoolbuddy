@@ -137,6 +137,19 @@ obj:
                                 long_mode: DOT
                                 height: 14
                                 align: CENTER
+                      # ---- Above the badge, for a spool taken out of the AMS
+                      # (app.yaml): the badge is then where it belongs. ----
+                      - label:
+                          id: nfc_location_back
+                          text: "Goes back to"
+                          text_font: roboto_12
+                          text_color: 0xBBBBCC
+                          width: 90
+                          height: 14
+                          align: CENTER
+                          x: 82
+                          y: -21
+                          hidden: true
                 # ---- Material name — large ----
                 - label:
                     id: nfc_material

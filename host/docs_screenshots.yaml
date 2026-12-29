@@ -150,8 +150,12 @@ esphome:
 
         # A spool taken out of the AMS is staged like a scan
         - lambda: 'bambuddy->sim_ams_remove();'
-        - delay: 1200ms
+        # It belongs in a location (the header message goes away after a while)
+        - lambda: 'bambuddy->set_spool_location(bambuddy->snapshot().current_filament.spool_id, 5);'
+        - delay: 8s
         - snapshot.take: {id: main_display, filename: ams-removed}
+        - lambda: 'bambuddy->set_spool_location(bambuddy->snapshot().current_filament.spool_id, 0);'
+        - delay: 8s
 
         # It's empty: Quick Weight records it, then the archive proposal (kept)
         - lambda: 'bambuddy->sim_scale_reading(240.0f, true);'

@@ -2117,6 +2117,10 @@ script:
             {
               const std::string &loc = fi.storage_location;
               const bool offer = loc.empty() && fi.spool_id > 0 && !s.storage_locations.empty();
+              // Taken out of the AMS, and not back in one: say where it goes.
+              const bool from_ams = s.last_tag_uid.compare(0, 4, "ams:") == 0;
+              lv_obj_set_hidden(id(nfc_location_back),
+                                loc.empty() || !from_ams || s.assign_success || !s.assign_note.empty());
               if (loc.empty() && !offer) {
                 lv_obj_set_hidden(id(nfc_location_badge), true);
               } else {

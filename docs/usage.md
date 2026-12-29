@@ -50,12 +50,15 @@ through every screen.
   exactly like the tag being scanned again (same chime, same jump to the NFC
   tab). You can immediately load it into the same or a different slot and
   that slot gets assigned/configured automatically, same as a fresh scan.
+  If the spool has a storage location, the badge beside it says **Goes back
+  to**. That needs **Clear Location on AMS Load** turned off (see **Storage
+  locations** below), or the location is cleared when the spool is loaded.
   When you pull several spools, the console holds the one pulled last; it
   checks every 5 s while it holds one. Spools pulled within the same few
   seconds can't be told apart, so then it holds none and the header asks you
   to scan the one you load.
 
-  <img src="images/ui/full/ams-removed.png" alt="Spool view of a Bambu Lab PLA Matte Charcoal spool #42 just taken out of the AMS, with a 60s countdown" width="360">
+  <img src="images/ui/full/ams-removed.png" alt="Spool view of a Bambu Lab PLA Matte Charcoal spool #42 just taken out of the AMS, with Goes back to Garage / Shelf 2 beside the spool" width="360">
 
 - **Storage locations**: assign a spool to a shelf, drawer or box from
   Bambuddy's list, on screen or with an NFC tag on the location itself.
