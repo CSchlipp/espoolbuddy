@@ -28,13 +28,13 @@ obj:
           - label:
               text: "\U000F0396"
               text_font: mdi_48
-              text_color: 0x454572
+              text_color: 0xAAAACC
           - label:
               id: nfc_waiting_text
               width: 100%
               text: "Place spool tag on reader"
               text_font: roboto_20
-              text_color: 0x8585B8
+              text_color: 0xBBBBCC
               text_align: CENTER
 
     # spool detail group
@@ -240,7 +240,7 @@ obj:
                 - image: {id: nfc_icon_opentag3d, src: img_icon_opentag3d, hidden: true}
                 - image: {id: nfc_icon_nfc, src: img_icon_nfc, hidden: true}
                 - label: {id: nfc_tag_chip_lbl, text: "", text_font: roboto_16, pad_top: 2, hidden: true}
-                - label: {id: nfc_tag_chip_more, text: "\U000F0142", text_font: mdi_24, text_color: 0x777799, hidden: true}
+                - label: {id: nfc_tag_chip_more, text: "\U000F0142", text_font: mdi_24, text_color: 0xAAAACC, hidden: true}
 
           # ---- Action row: Quick Weight | Discard ----
           # Flex row, bottom of the panel. Buttons stretch to share the
@@ -473,7 +473,7 @@ obj:
                     height: 16
                     text: "Current scale reading:"
                     text_font: roboto_12
-                    text_color: 0x6666AA
+                    text_color: 0xBBBBCC
                     text_align: CENTER
                 - label:
                     id: nfc_wp_weight
@@ -489,7 +489,7 @@ obj:
                     height: 16
                     text: ""
                     text_font: roboto_12
-                    text_color: 0x5A8A7A
+                    text_color: 0x8CC0AE
                     text_align: CENTER
                 - obj:
                     width: 100%
@@ -593,7 +593,7 @@ obj:
                     height: 16
                     text: "Archive this spool?"
                     text_font: roboto_12
-                    text_color: 0x6666AA
+                    text_color: 0xBBBBCC
                     text_align: CENTER
                 - obj:
                     width: 100%
@@ -717,7 +717,7 @@ obj:
                     height: 16
                     text: ""
                     text_font: roboto_12
-                    text_color: 0x9898C0
+                    text_color: 0xBBBBCC
                     text_align: CENTER
                 - label:
                     id: nfc_unlinked_ttl
@@ -725,7 +725,7 @@ obj:
                     height: 22
                     text: ""
                     text_font: roboto_16
-                    text_color: 0x6666AA
+                    text_color: 0xBBBBCC
                     text_align: CENTER
           # Action buttons
           - obj:
@@ -891,7 +891,7 @@ obj:
                     height: 20
                     text: "Loading..."
                     text_font: roboto_16
-                    text_color: 0x8888AA
+                    text_color: 0xBBBBCC
                     text_align: CENTER
                     align: TOP_LEFT
                 # ---- 3x3 spool grid ----
@@ -1070,7 +1070,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1212,7 +1212,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1354,7 +1354,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1510,7 +1510,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1652,7 +1652,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1794,7 +1794,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -1950,7 +1950,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -2092,7 +2092,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
@@ -2234,7 +2234,7 @@ obj:
                                                   height: 14
                                                   text: ""
                                                   text_font: roboto_12
-                                                  text_color: 0x777799
+                                                  text_color: 0xBBBBCC
                                                   on_click:
                                                     then:
                                                       - lambda: |-
