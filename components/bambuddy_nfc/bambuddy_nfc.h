@@ -96,11 +96,13 @@ inline bool bambu_block_is_required(uint8_t block) {
 // reader. Retry the series a few times while the same tag stays present.
 static const uint8_t BAMBU_READ_ATTEMPTS = 4;
 static const uint16_t BAMBU_RETRY_DELAY_MS = 30;
-// A MIFARE Classic tag whose Bambu read fails is read again on the next polls
-// for this long after it arrived, before it is reported without filament data.
-// A spool still being set down often fails the first read; reporting it at
-// once showed "No filament info on tag" and offered to add a blank spool.
-static const uint32_t BAMBU_READ_WINDOW_MS = 3000;
+// A tag whose data could not be read completely (Bambu blocks or an NTAG's
+// NDEF message) is read again on the next polls for this long after it
+// arrived, before it is reported without filament data. A spool still being
+// set down often fails the first read; reporting it at once showed "No
+// filament info on tag" and offered to add a blank spool, or to link the
+// spool's tag to a storage location.
+static const uint32_t TAG_READ_WINDOW_MS = 3000;
 
 // NTAG reads and writes are retried the same way: a failed command drops the
 // tag out of the selected state, so each retry re-selects it first and checks
@@ -294,9 +296,12 @@ class BambuddyNFCComponent : public Component {
   // for any other valid NDEF, or "" if the tag is unreadable, blank or holds
   // an empty NDEF message.  `area`, when given, receives the data area read
   // from page 4 up to the end of the message, for Bambuddy to decode itself.
+  // `complete`, when given, is false if a page could not be read, so the
+  // result may be missing data the tag does hold.
   std::string ntag_read_ndef(uint8_t target_num, const std::vector<uint8_t> &uid,
                              bambuddy_api::TagFilamentInfo &info,
-                             std::vector<uint8_t> *area = nullptr);
+                             std::vector<uint8_t> *area = nullptr,
+                             bool *complete = nullptr);
   // Re-select the tag after a failed NTAG command. False if it left the
   // reader or another tag took its place.
   bool ntag_reselect(const std::vector<uint8_t> &uid);
