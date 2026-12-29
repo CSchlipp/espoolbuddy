@@ -184,6 +184,9 @@ font:
       - "\U000F0472"   # scale (scale device icon in Settings picker)
       - "\U000F042B"   # printer-3d (printer status icon)
       - "\U000F0143"   # chevron-up (quick-settings grab handle)
+      - "\U000F0396"   # nfc (Storage tab: a location's tag)
+      - "\U000F02DC"   # home (Storage tab: this is the console's home location)
+      - "\U000F06A1"   # home-outline (Storage tab: make it the home location)
       - "\U000F006E"   # backspace (spool-ID keypad)
   - file: "https://github.com/Templarian/MaterialDesign-Webfont/raw/master/fonts/materialdesignicons-webfont.ttf"
     id: mdi_30
@@ -198,6 +201,7 @@ font:
       - "\U000F057E"   # volume-high (quick-settings Sound tile, on)
       - "\U000F0581"   # volume-off  (quick-settings Sound tile, off)
       - "\U000F06A5"   # power-plug (quick-settings Power tile)
+      - "\U000F125F"   # bookshelf (Storage tab)
   - file: "https://github.com/Templarian/MaterialDesign-Webfont/raw/master/fonts/materialdesignicons-webfont.ttf"
     id: mdi_48
     size: 48

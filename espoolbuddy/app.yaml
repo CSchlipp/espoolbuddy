@@ -96,7 +96,7 @@ globals:
     type: int
     restore_value: yes
     initial_value: '0'
-  - id: active_tab           # 0=AMS 1=NFC 2=Scale 3=Settings (AMS is default)
+  - id: active_tab           # 0=AMS 1=NFC 2=Scale 3=Settings 4=Storage (AMS is default)
     type: int
     restore_value: no
     initial_value: '0'
@@ -136,6 +136,56 @@ globals:
     type: std::string
     restore_value: no
     initial_value: '""'
+  - id: location_pick_shelf  # the location picker moves a spool of the storage view (Move)
+    type: bool
+    initial_value: "false"
+  - id: location_pick_group  # the location picker only offers this group of locations, "" = all
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+  # Home location of this console, set with the house on the Storage tab: shown
+  # after a minute without use, and where "Store here" on the NFC tab puts a
+  # spool. A LocationView::Kind (0 = none), with a location ID or a group name.
+  - id: home_kind
+    type: int
+    restore_value: yes
+    initial_value: "0"
+  - id: home_loc
+    type: int
+    restore_value: yes
+    initial_value: "0"
+  - id: home_group
+    type: std::string
+    restore_value: yes
+    max_restore_data_length: 254
+  - id: shelf_browse         # the storage view shows the list of locations, not one's spools
+    type: bool
+    initial_value: "false"
+  # What the Storage tab shows, kept while another tab is on screen: a scan
+  # that switches to the NFC tab comes back to it. A LocationView::Kind;
+  # CLOSED (0) is the list of locations.
+  - id: shelf_kind
+    type: int
+    initial_value: "0"
+  - id: shelf_loc            # ... its location ID, for LOCATION
+    type: int
+    initial_value: "0"
+  - id: shelf_name
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+  - id: shelf_locations      # the rows of the list of locations (render_shelf)
+    type: std::vector<bambuddy_api::LocationRow>
+    restore_value: no
+  - id: shelf_built          # rows built so far (shelf_add_rows)
+    type: int
+    initial_value: "0"
+  - id: shelf_building       # rows are being rebuilt: ignore the scroll events that causes
+    type: bool
+    initial_value: "false"
+  - id: shelf_spool_id       # spool shown on shelf_spool_modal
+    type: int
+    initial_value: "0"
   - id: keypad_value         # number on the keypad: a spool ID, or grams in mode 2 (0 = nothing yet)
     type: int
     restore_value: no
@@ -269,12 +319,12 @@ script:
           // Restore printer selection from the NVS-backed global
           bambuddy->set_selected_printer(id(selected_printer_idx));
           int t = id(active_tab);
-          // Tab order: 0=AMS 1=NFC 2=Scale 3=Settings
-          lv_obj_t *content[4] = {id(content_ams), id(content_nfc),
-                                  id(content_scale), id(content_cfg)};
-          lv_obj_t *tic[4] = {id(tic_ams), id(tic_nfc),
-                              id(tic_scale), id(tic_cfg)};
-          for (int i = 0; i < 4; i++) {
+          // 0=AMS 1=NFC 2=Scale 3=Settings 4=Storage (left of Settings in the bar)
+          lv_obj_t *content[5] = {id(content_ams), id(content_nfc),
+                                  id(content_scale), id(content_cfg), id(content_shelf)};
+          lv_obj_t *tic[5] = {id(tic_ams), id(tic_nfc),
+                              id(tic_scale), id(tic_cfg), id(tic_storage)};
+          for (int i = 0; i < 5; i++) {
             if (i == t) lv_obj_set_hidden(content[i], false);
             else        lv_obj_set_hidden(content[i], true);
             lv_color_t c = (i == t) ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8585B8);
@@ -308,11 +358,12 @@ script:
           id(update_backlight_brightness).execute();
           id(update_ams_rows_btn).execute();
           id(update_clearloc_btn).execute();
+          id(shelf_close).execute();
+          if (t == 4) id(shelf_show).execute();
           // Close the Settings subpages when switching away from settings
           lv_obj_set_hidden(id(content_sleep), true);
           lv_obj_set_hidden(id(content_system), true);
           lv_obj_set_hidden(id(content_features), true);
-          lv_obj_set_hidden(id(content_storage), true);
 
   # Quick Settings drawer. Its position is translate_y: 0 fully open, -qs_height
   # fully hidden, animated between the two by the scripts below.
@@ -334,7 +385,8 @@ script:
           lv_obj_t *blockers[] = {id(ams_modal_card), id(printer_modal),
                                   id(confirm_modal), id(keypad_modal), id(plate_clear_popup),
                                   id(tag_write_modal), id(location_link_modal), id(plug_list_modal),
-                                  id(location_pick_modal), id(wake_guard), id(nfc_weight_popup),
+                                  id(location_pick_modal), id(shelf_spool_modal),
+                                  id(wake_guard), id(nfc_weight_popup),
                                   id(nfc_archive_proposal_popup), id(nfc_picker_panel)};
           for (auto *b : blockers)
             if (!lv_obj_is_hidden(b)) return;
@@ -428,6 +480,7 @@ script:
           lv_obj_t *blockers[] = {id(quick_settings), id(ams_modal_card), id(printer_modal),
                                   id(confirm_modal), id(keypad_modal),
                                   id(location_link_modal), id(plug_list_modal), id(location_pick_modal),
+                                  id(shelf_spool_modal),
                                   id(plate_clear_popup), id(tag_write_modal), id(wake_guard)};
           for (auto *b : blockers)
             if (!lv_obj_is_hidden(b)) return;
@@ -511,123 +564,39 @@ script:
           lv_obj_set_style_text_color(id(lbl_clearloc_on),
               on ? lv_color_hex(0x4ECDC4) : lv_color_hex(0x8888AA), LV_PART_MAIN);
 
-  # Build the Storage Locations settings list from scratch every time
-  # storage_locations changes (see the generation-diff check in the interval
-  # lambda below). Unlike every other list in this app (spool picker, AMS
-  # grid), row widgets are created/destroyed here in C++ rather than
-  # hand-unrolled in YAML with a fixed cap — the location count isn't
-  # knowable at YAML-authoring time. Only this list, the location picker and
-  # the smart-plug popup do this; it is not meant to become a general pattern.
-  - id: render_storage_locations
+  # The list of storage locations changed (generation check in the interval
+  # below): show or hide what only makes sense with locations, and redraw what
+  # shows them.
+  - id: storage_locations_changed
     then:
       - lambda: |-
-          lv_obj_t *parent = id(content_storage_rows);
-          lv_obj_clean(parent);  // drop everything built on the previous call
-          auto snap = bambuddy->snapshot();
-          // Without storage locations there is nothing to clear on load.
-          lv_obj_set_hidden(id(row_clearloc_toggle), snap.storage_locations.empty());
-          if (snap.storage_locations.empty()) {
-            lv_obj_t *empty_lbl = lv_label_create(parent);
-            lv_label_set_text(empty_lbl,
-                snap.storage_locations_loading ? "Loading..." : "No storage locations found.");
-            lv_obj_set_style_text_color(empty_lbl, lv_color_hex(0x8888AA), LV_PART_MAIN);
-            return;
+          const bool none = bambuddy->snapshot().storage_locations.empty();
+          // Without storage locations there is nothing to clear on load ...
+          lv_obj_set_hidden(id(row_clearloc_toggle), none);
+          // ... nor to show on the Storage tab.
+          lv_obj_set_hidden(id(nav_storage), none);
+          if (none && id(active_tab) == 4) {
+            id(active_tab) = 0;
+            id(apply_tab).execute();
           }
-          for (const auto &loc : snap.storage_locations) {
-            bool linked = !loc.identifier.empty();
-
-            lv_obj_t *row = lv_obj_create(parent);
-            lv_obj_add_style(row, id(sty_card), 0);
-            lv_obj_set_width(row, lv_pct(100));
-            lv_obj_set_height(row, 44);
-            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-            lv_obj_set_style_pad_left(row, 12, 0);
-            lv_obj_set_style_pad_right(row, 8, 0);
-            lv_obj_set_style_pad_column(row, 8, 0);
-            lv_obj_set_scrollable(row, false);
-
-            // Name + spool count, stacked, sharing the remaining width.
-            lv_obj_t *info = lv_obj_create(row);
-            lv_obj_set_style_bg_opa(info, LV_OPA_TRANSP, 0);
-            lv_obj_set_style_border_width(info, 0, 0);
-            lv_obj_set_style_pad_all(info, 0, 0);
-            lv_obj_set_flex_grow(info, 1);
-            lv_obj_set_height(info, LV_SIZE_CONTENT);
-            lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_style_pad_row(info, 1, 0);
-            lv_obj_set_scrollable(info, false);
-            lv_obj_t *name_lbl = lv_label_create(info);
-            lv_label_set_text(name_lbl, loc.name.c_str());
-            lv_obj_set_style_text_color(name_lbl, lv_color_hex(0xDDDDEE), 0);
-            char sub[24];
-            snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
-            lv_obj_t *count_lbl = lv_label_create(info);
-            lv_label_set_text(count_lbl, sub);
-            lv_obj_set_style_text_color(count_lbl, lv_color_hex(0x8888AA), 0);
-
-            // "Linked" badge — same style as the NFC spool-detail badge.
-            if (linked) {
-              lv_obj_t *badge = lv_obj_create(row);
-              lv_obj_add_style(badge, id(sty_location_badge), 0);
-              lv_obj_set_width(badge, LV_SIZE_CONTENT);
-              lv_obj_set_height(badge, 22);
-              lv_obj_set_style_pad_left(badge, 8, 0);
-              lv_obj_set_style_pad_right(badge, 8, 0);
-              lv_obj_set_scrollable(badge, false);
-              lv_obj_t *badge_lbl = lv_label_create(badge);
-              lv_label_set_text(badge_lbl, "Linked");
-              lv_obj_set_style_text_color(badge_lbl, lv_color_hex(0x5B2C87), 0);
-              lv_obj_center(badge_lbl);
-            }
-
-            // Action button — Scan to Link / Unlink. The location id travels
-            // as the event's user_data so the (stateless, non-capturing)
-            // callback below can look the location back up by id.
-            lv_obj_t *btn = lv_button_create(row);
-            lv_obj_set_width(btn, 96);
-            lv_obj_set_height(btn, 32);
-            lv_obj_add_style(btn, id(sty_card), 0);
-            lv_obj_t *btn_lbl = lv_label_create(btn);
-            lv_label_set_text(btn_lbl, linked ? "Unlink" : "Scan to Link");
-            lv_obj_set_style_text_color(btn_lbl, linked ? lv_color_hex(0xFF8888) : lv_color_hex(0x4ECDC4), 0);
-            lv_obj_center(btn_lbl);
-            lv_obj_add_event_cb(btn, [](lv_event_t *e) {
-              int loc_id = (int)(intptr_t) lv_event_get_user_data(e);
-              auto s = bambuddy->snapshot();
-              bool is_linked = false;
-              std::string loc_name;
-              for (const auto &l : s.storage_locations) {
-                if (l.id == loc_id) { is_linked = !l.identifier.empty(); loc_name = l.name; break; }
-              }
-              if (is_linked) {
-                id(confirm_location_id) = loc_id;
-                id(confirm_open).execute(4, std::string("Unlink this tag from its storage location?"),
-                                         std::string("Unlink"));
-              } else {
-                bambuddy->begin_link_location_tag(loc_id);
-                // Shown immediately rather than waiting for the next interval
-                // tick to pick up location_link_pending_id — that tick still
-                // runs (see below) and keeps this in sync afterward (e.g. it
-                // hides the modal again once a tag is actually scanned, or
-                // switches it into the "Already Linked" conflict message).
-                std::string msg = "Present the tag to link it to \"" + loc_name + "\".";
-                lv_label_set_text(id(location_link_title), "Waiting for tag...");
-                lv_label_set_text(id(location_link_msg), msg.c_str());
-                lv_obj_set_hidden(id(location_link_modal), false);
-              }
-            }, LV_EVENT_CLICKED, (void*)(intptr_t) loc.id);
-          }
+          if (!lv_obj_is_hidden(id(location_pick_modal))) id(render_location_pick).execute();
+          if (id(shelf_browse)) id(render_shelf).execute();
+          id(update_shelf_tag).execute();
 
   # Open the location picker (location_pick_modal in lvgl.yaml) from the
-  # location badge, for the spool shown on the NFC tab.
+  # location badge, for the spool shown on the NFC tab. group: only offer the
+  # locations of this group ("Store here"), "" for all and None.
   - id: location_pick_open
+    parameters:
+      group: string
     then:
       - lambda: |-
           auto s = bambuddy->snapshot();
           const auto &fi = s.current_filament;
           if (!s.spool_selected || fi.spool_id <= 0) return;
           id(location_pick_scan)    = 0;
+          id(location_pick_shelf)   = false;
+          id(location_pick_group)   = group;
           id(location_pick_spool)   = fi.spool_id;
           id(location_pick_current) = fi.storage_location;
           std::string sub = "Spool #" + std::to_string(fi.spool_id);
@@ -647,6 +616,8 @@ script:
           auto s = bambuddy->snapshot();
           if (s.spool_selected || s.last_tag_uid.empty()) return;
           id(location_pick_scan)    = s.nfc_scan_generation;
+          id(location_pick_group)   = "";
+          id(location_pick_shelf)   = false;
           id(location_pick_spool)   = 0;
           id(location_pick_current) = "";
           lv_label_set_text(id(location_pick_title), "Link Tag to Location");
@@ -657,8 +628,10 @@ script:
           lv_obj_scroll_to_y(id(location_pick_rows), 0, LV_ANIM_OFF);
 
   # Rows of the location picker: "None", then every location by name, the
-  # spool's current one outlined and scrolled into view. Built at runtime for the same reason as
-  # render_storage_locations above. Tapping a row moves the spool and closes.
+  # spool's current one outlined and scrolled into view. Built at runtime
+  # because the number of locations isn't known when the YAML is written.
+  # Only this list, the storage view and the smart-plug popup do that, instead
+  # of a fixed number of rows shown and hidden; it is not a general pattern. Tapping a row moves the spool and closes.
   # In link mode there is no "None", a location that has a tag says so, and
   # replacing that tag is confirmed first (confirm_action 6).
   - id: render_location_pick
@@ -699,6 +672,10 @@ script:
             lv_obj_add_event_cb(row, [](lv_event_t *e) {
               int picked = (int)(intptr_t) lv_event_get_user_data(e);
               lv_obj_set_hidden(id(location_pick_modal), true);
+              if (id(location_pick_shelf)) {
+                bambuddy->set_spool_location(id(location_pick_spool), picked);
+                return;
+              }
               // The spool may have changed since the last interval tick.
               auto s = bambuddy->snapshot();
               if (id(location_pick_scan) != 0) {
@@ -721,8 +698,10 @@ script:
           };
           const std::string &cur = id(location_pick_current);
           const bool link = id(location_pick_scan) != 0;
-          if (!link) add_row(0, "None", "", cur.empty());
+          const std::string &group = id(location_pick_group);
+          if (!link && group.empty()) add_row(0, "None", "", cur.empty());
           for (const auto &loc : locs) {
+            if (!group.empty() && !bambuddy_api::location_in_group(loc.name, group)) continue;
             char sub[24];
             snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
             if (link)
@@ -735,9 +714,543 @@ script:
             lv_obj_scroll_to_view(current_row, LV_ANIM_OFF);
           }
 
+  # "Store here" on the NFC tab: move the spool shown to the home location. If
+  # that is a group, pick which of its locations.
+  - id: store_here
+    then:
+      - lambda: |-
+          const auto s = bambuddy->snapshot();
+          if (!s.spool_selected || s.current_filament.spool_id <= 0) return;
+          std::vector<int> home;
+          for (const auto &l : s.storage_locations)
+            if (bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group)))
+              home.push_back(l.id);
+          if (home.size() == 1)
+            bambuddy->set_spool_location(s.current_filament.spool_id, home[0]);
+          else if (!home.empty())
+            id(location_pick_open).execute(id(home_group));
+
+  # ---- Storage view (content_shelf, lvgl/storage_view.yaml) ----
+  # The Storage tab: two lists in one panel, the storage locations
+  # (shelf_browse) and the spools of the one picked. Rows are built at
+  # runtime, as in render_location_pick above, for the same reason.
+  #
+  # Show a location, or a group of them, from wherever the user is.
+  # kind: bambuddy_api::LocationView::Kind, CLOSED for the list of locations.
+  # location is for LOCATION, name for GROUP; name is the title either way.
+  - id: shelf_goto
+    parameters:
+      kind: int
+      location: int
+      name: string
+    then:
+      - lambda: |-
+          id(shelf_kind) = kind;
+          id(shelf_loc)  = location;
+          id(shelf_name) = name;
+          if (id(active_tab) == 4) {
+            id(shelf_show).execute();
+          } else {
+            id(active_tab) = 4;
+            id(apply_tab).execute();
+          }
+
+  # Fill the tab. The delay gives building the rows a fresh stack (the callers
+  # are deep in LVGL events or the UI tick) and lets the event of a tapped row
+  # finish before that row is deleted.
+  - id: shelf_show
+    mode: restart
+    then:
+      - delay: 1ms
+      - lambda: |-
+          if (id(active_tab) != 4) return;
+          id(shelf_building) = true;
+          lv_obj_scroll_to_y(id(shelf_rows), 0, LV_ANIM_OFF);  // before building: see render_shelf
+          id(shelf_building) = false;
+          id(shelf_browse) = id(shelf_kind) == bambuddy_api::LocationView::CLOSED;
+          lv_obj_set_hidden(id(shelf_back_icon), id(shelf_browse));
+          lv_obj_set_clickable(id(shelf_back_btn), !id(shelf_browse));
+          id(update_shelf_home).execute();
+          id(update_shelf_tag).execute();
+          if (id(shelf_browse)) {
+            bambuddy->close_location_view();
+            bambuddy->request_storage_locations();
+            lv_label_set_text(id(shelf_title), "Storage");
+            lv_label_set_text(id(shelf_info), "");
+            id(render_shelf).execute();
+          } else {
+            bambuddy->open_location_view((bambuddy_api::LocationView::Kind) id(shelf_kind), id(shelf_loc),
+                                         id(shelf_name));
+            id(shelf_tick).execute();
+          }
+
+  # The house in the header: filled when what is shown is the home location.
+  # Not for the list of locations or the spools without one.
+  - id: update_shelf_home
+    then:
+      - lambda: |-
+          const int kind = id(shelf_kind);
+          const bool group = kind == bambuddy_api::LocationView::GROUP;
+          lv_obj_set_hidden(id(shelf_home_btn), !group && kind != bambuddy_api::LocationView::LOCATION);
+          const bool home = kind == id(home_kind) &&
+              (group ? id(shelf_name) == id(home_group) : id(shelf_loc) == id(home_loc));
+          lv_label_set_text(id(shelf_home_icon), home ? "\U000F02DC" : "\U000F06A1");
+          lv_obj_set_style_text_color(id(shelf_home_icon), lv_color_hex(home ? 0x4ECDC4 : 0xAAAACC), LV_PART_MAIN);
+
+  # The tag button in the header, for a single location: teal when it has a tag.
+  - id: update_shelf_tag
+    then:
+      - lambda: |-
+          const bool one = id(shelf_kind) == bambuddy_api::LocationView::LOCATION;
+          lv_obj_set_hidden(id(shelf_tag_btn), !one);
+          if (!one) return;
+          bool linked = false;
+          for (const auto &l : bambuddy->snapshot().storage_locations)
+            if (l.id == id(shelf_loc)) linked = !l.identifier.empty();
+          lv_obj_set_style_text_color(id(shelf_tag_icon), lv_color_hex(linked ? 0x4ECDC4 : 0xAAAACC), LV_PART_MAIN);
+
+  # Tapped: wait for a tag to link to the location, or ask before unlinking it.
+  - id: shelf_tag_tap
+    then:
+      - lambda: |-
+          if (id(shelf_kind) != bambuddy_api::LocationView::LOCATION) return;
+          for (const auto &l : bambuddy->snapshot().storage_locations) {
+            if (l.id != id(shelf_loc)) continue;
+            if (!l.identifier.empty()) {
+              id(confirm_location_id) = l.id;
+              id(confirm_open).execute(4, "Unlink the tag from \"" + l.name + "\"?", std::string("Unlink"));
+              return;
+            }
+            bambuddy->begin_link_location_tag(l.id);
+            // Shown right away; the interval below then keeps it in sync: it
+            // closes once a tag is linked, or says it is already linked.
+            lv_label_set_text(id(location_link_title), "Waiting for tag...");
+            lv_label_set_text(id(location_link_msg), ("Present the tag to link it to \"" + l.name + "\".").c_str());
+            lv_obj_set_hidden(id(location_link_modal), false);
+            return;
+          }
+
+  - id: shelf_home_toggle
+    then:
+      - lambda: |-
+          const int kind = id(shelf_kind);
+          const bool group = kind == bambuddy_api::LocationView::GROUP;
+          const bool home = kind == id(home_kind) &&
+              (group ? id(shelf_name) == id(home_group) : id(shelf_loc) == id(home_loc));
+          id(home_kind)  = home ? 0 : kind;
+          id(home_loc)   = home || group ? 0 : id(shelf_loc);
+          id(home_group) = home || !group ? "" : id(shelf_name);
+          id(update_shelf_home).execute();
+
+  # Called on every tab switch: stop reading the list and free the rows.
+  - id: shelf_close
+    then:
+      - lambda: |-
+          bambuddy->close_location_view();
+          id(shelf_browse) = false;
+          lv_obj_set_hidden(id(shelf_spool_modal), true);
+          id(shelf_building) = true;
+          lv_obj_clean(id(shelf_rows));
+          id(shelf_built) = 0;
+          id(shelf_building) = false;
+
+  # While the tab is on screen, every UI tick: rebuild the spool rows when they
+  # changed, and keep the header right.
+  - id: shelf_tick
+    then:
+      - lambda: |-
+          #ifdef USE_LABEL_PRINTER
+          if (!lv_obj_is_hidden(id(shelf_spool_modal)) && !lv_obj_is_hidden(id(shelf_print_btn))) {
+            bool small;
+            if (const char *t = label_printer::button_text_update(id(shelf_print_lbl), id(shelf_spool_id), &small)) {
+              lv_obj_set_style_text_font(id(shelf_print_lbl), small ? id(roboto_12) : id(roboto_16), LV_PART_MAIN);
+              lv_label_set_text(id(shelf_print_lbl), t);
+            }
+          }
+          #endif
+          if (id(shelf_browse)) return;
+          const auto v = bambuddy->get_location_view();
+          if (v.kind == bambuddy_api::LocationView::CLOSED) return;  // shelf_show is about to open it
+          static uint32_t prev_gen = 0;
+          if (v.generation != prev_gen) {
+            prev_gen = v.generation;
+            id(render_shelf).execute();
+          }
+          if (strcmp(lv_label_get_text(id(shelf_title)), v.name.c_str()) != 0)
+            lv_label_set_text(id(shelf_title), v.name.c_str());
+          char info[48] = "";
+          if (v.state == bambuddy_api::LocationView::READY) {
+            int n = snprintf(info, sizeof(info), "%d spool%s", v.total, v.total == 1 ? "" : "s");
+            if (v.stale)
+              snprintf(info + n, sizeof(info) - n, " \xC2\xB7 %u min old",
+                       (unsigned) std::max<uint32_t>(1, (millis() - v.updated_ms) / 60000));
+          }
+          if (strcmp(lv_label_get_text(id(shelf_info)), info) != 0) {
+            lv_label_set_text(id(shelf_info), info);
+            lv_obj_set_style_text_color(id(shelf_info), lv_color_hex(v.stale ? 0xFFB74D : 0xBBBBCC), LV_PART_MAIN);
+          }
+
+  # Rebuild the rows, keeping the scroll position.
+  - id: render_shelf
+    then:
+      - lambda: |-
+          lv_obj_t *parent = id(shelf_rows);
+          const int scroll = lv_obj_get_scroll_y(parent);
+          // Scrolled down: all rows down to the bottom of the screen now, to stay there.
+          const int need = scroll > 0 ? (scroll + ${screen_height}) / 40 : 0;
+          id(shelf_building) = true;
+          lv_obj_clean(parent);
+          id(shelf_built) = 0;
+          auto message = [parent](const char *text) {
+            lv_obj_t *l = lv_label_create(parent);
+            lv_label_set_text(l, text);
+            lv_obj_set_width(l, lv_pct(100));
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xBBBBCC), 0);
+            lv_obj_set_style_pad_top(l, 24, 0);
+          };
+          bool retry = false, spools = false;
+          if (id(shelf_browse)) {
+            const auto s = bambuddy->snapshot();
+            auto &rows = id(shelf_locations);
+            rows.clear();
+            using Locs = std::vector<const bambuddy_api::StorageLocation *>;
+            // locs all start with the name parent_len long; show them as groups
+            // of what follows it, in Bambuddy's order.
+            std::function<void(Locs, size_t, int)> list = [&](Locs locs, size_t parent_len, int indent) {
+              while (!locs.empty()) {
+                const std::string &first = locs[0]->name;
+                size_t len = std::min(bambuddy_api::location_level_end(first, parent_len), first.size());
+                Locs in, out;
+                for (const auto *l : locs)
+                  (bambuddy_api::location_in_group(l->name, first.substr(0, len)) ? in : out).push_back(l);
+                if (in.size() == 1) {
+                  const auto *l = in[0];
+                  rows.push_back({indent, l->name.substr(parent_len), l->spool_count,
+                                  bambuddy_api::LocationView::LOCATION, l->id, l->name, !l->identifier.empty()});
+                } else {
+                  // Go down as far as they all share.
+                  while (len < first.size()) {
+                    const size_t next = std::min(bambuddy_api::location_level_end(first, len + 3), first.size());
+                    bool shared = true;
+                    for (const auto *l : in)
+                      shared &= bambuddy_api::location_in_group(l->name, first.substr(0, next));
+                    if (!shared) break;
+                    len = next;
+                  }
+                  const std::string name = first.substr(0, len);
+                  int count = 0;
+                  for (const auto *l : in) count += l->spool_count;
+                  rows.push_back({indent, name.substr(parent_len) + " (all)", count,
+                                  bambuddy_api::LocationView::GROUP, 0, name});
+                  Locs below;
+                  for (const auto *l : in) {
+                    if (l->name.size() > len) below.push_back(l);
+                    else rows.push_back({indent + 1, l->name.substr(parent_len), l->spool_count,
+                                         bambuddy_api::LocationView::LOCATION, l->id, l->name, !l->identifier.empty()});
+                  }
+                  list(below, len + 3, indent + 1);
+                }
+                locs = out;
+              }
+            };
+            Locs all;
+            for (const auto &l : s.storage_locations) all.push_back(&l);
+            list(all, 0, 0);
+            if (all.empty()) message("No storage locations found.");
+            else rows.push_back({0, "No location", -1, bambuddy_api::LocationView::UNASSIGNED, 0, "No location"});
+          } else {
+            const auto v = bambuddy->get_location_view();
+            if (v.state == bambuddy_api::LocationView::LOADING) message("Loading...");
+            else if (v.state == bambuddy_api::LocationView::FAILED) {
+              message("Couldn't load the spools.");
+              retry = true;
+            } else if (v.total == 0) message("No spools here");
+            else spools = true;
+          }
+          if (spools || (id(shelf_browse) && !id(shelf_locations).empty())) {
+            // Until nothing is added: the spools may have changed since v was read.
+            int before;
+            do {
+              before = id(shelf_built);
+              id(shelf_add_rows).execute();
+            } while (id(shelf_built) < need && id(shelf_built) > before);
+          }
+          lv_obj_set_hidden(id(shelf_retry_btn), !retry);
+          lv_obj_update_layout(parent);
+          lv_obj_scroll_to_y(parent, scroll, LV_ANIM_OFF);
+          id(shelf_building) = false;
+          if (id(shelf_built) > 0) id(shelf_fill).execute();
+
+  # Build the next rows of the list: a few at a time, first until the
+  # screen is full (shelf_fill), then while scrolling. A row takes a WT32-SC01
+  # Plus some 25 ms, so a screenful in one go would freeze it noticeably.
+  - id: shelf_add_rows
+    then:
+      - lambda: |-
+          if (id(shelf_browse)) {
+            id(shelf_add_locations).execute();
+            return;
+          }
+          lv_obj_t *parent = id(shelf_rows);
+          const auto spools = bambuddy->get_location_spools();
+          const bool group = id(shelf_kind) == bambuddy_api::LocationView::GROUP;
+          const int from = id(shelf_built);
+          const int to = std::min(from + 3, (int) spools.size());
+          for (int i = from; i < to; i++) {
+            const auto &sp = spools[i];
+            const uint32_t text = sp.loaded() ? 0xBBBBCC : 0xDDDDEE;
+            const uint32_t dim  = 0xBBBBCC;
+            lv_obj_t *row = lv_button_create(parent);
+            lv_obj_add_style(row, id(sty_card), 0);
+            lv_obj_set_width(row, lv_pct(100));
+            lv_obj_set_height(row, 36);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_hor(row, 10, 0);
+            lv_obj_set_style_pad_column(row, 8, 0);
+            lv_obj_set_style_shadow_width(row, 0, 0);
+            if (sp.loaded()) lv_obj_set_style_bg_color(row, lv_color_hex(0x14141E), 0);
+
+            lv_obj_t *swatch = lv_obj_create(row);
+            lv_obj_set_size(swatch, 20, 20);
+            lv_obj_set_style_radius(swatch, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_pad_all(swatch, 0, 0);
+            lv_obj_set_style_border_width(swatch, 1, 0);
+            lv_obj_set_style_border_color(swatch, lv_color_hex(0x8888AA), 0);
+            lv_obj_set_style_bg_color(swatch, lv_color_hex(sp.color_hex.empty() ? 0x444466
+                : (uint32_t) strtoul(sp.color_hex.c_str(), nullptr, 16)), 0);
+            lv_obj_set_clickable(swatch, false);
+            lv_obj_set_scrollable(swatch, false);
+
+            // Fixed or shared widths, so the columns line up.
+            auto label = [row](const std::string &t, uint32_t color, bool small, int width, int grow) {
+              lv_obj_t *l = lv_label_create(row);
+              lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+              lv_label_set_text(l, t.c_str());
+              if (small) lv_obj_set_style_text_font(l, id(roboto_12), 0);
+              lv_obj_set_height(l, small ? 15 : 20);
+              if (grow > 0) lv_obj_set_flex_grow(l, grow);
+              else          lv_obj_set_width(l, width);
+              lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+              return l;
+            };
+            label(sp.material.empty() ? "Spool" : sp.material, text, false, 62, 0);
+            label(sp.color_name.empty() ? sp.subtype : sp.color_name, text, false, 0, group ? 1 : 3);
+            lv_obj_t *brand = label(sp.brand, dim, true, 0, group ? 1 : 2);
+            if (group) {
+              // Which of the group's locations, below the brand: the levels
+              // after the group's name, without the leading ones that don't fit.
+              const std::string &top = id(shelf_name);
+              std::string where = sp.location;
+              if (where.size() > top.size() + 3 && bambuddy_api::location_in_group(where, top))
+                where.erase(0, top.size() + 3);
+              else
+                for (size_t cut; (cut = bambuddy_api::location_level_end(where)) != std::string::npos;)
+                  where.erase(0, cut + 3);
+              lv_obj_t *box = lv_obj_create(row);
+              lv_obj_set_height(box, 30);
+              lv_obj_set_flex_grow(box, 1);
+              lv_obj_set_style_pad_all(box, 0, 0);
+              lv_obj_set_style_border_width(box, 0, 0);
+              lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+              lv_obj_set_clickable(box, false);
+              lv_obj_set_scrollable(box, false);
+              lv_obj_set_parent(brand, box);
+              lv_obj_set_width(brand, lv_pct(100));
+              lv_obj_t *l = lv_label_create(box);
+              lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+              lv_obj_set_style_text_font(l, id(roboto_12), 0);
+              lv_obj_set_style_text_color(l, lv_color_hex(text), 0);
+              lv_obj_set_size(l, lv_pct(100), 15);
+              lv_obj_set_y(l, 15);
+              // The columns: what the fixed widths (and 6 gaps, the padding) leave, halved.
+              const int avail = (lv_obj_get_content_width(parent) - 20 - 48 - 20 - 62 - 36 - 88) / 2;
+              while (true) {
+                lv_point_t sz;
+                lv_text_get_size(&sz, where.c_str(), id(roboto_12)->get_lv_font(), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                const size_t cut = bambuddy_api::location_level_end(where);
+                if (sz.x <= avail || cut == std::string::npos) break;
+                where.erase(0, cut + 3);
+              }
+              lv_label_set_text(l, where.c_str());
+            }
+            lv_obj_set_style_text_align(label("#" + std::to_string(sp.id), dim, true, 36, 0),
+                                        LV_TEXT_ALIGN_RIGHT, 0);
+            const int pct = sp.remaining_pct();
+            if (sp.loaded()) {
+              // Where: the printer (if there are several), and the slot below it.
+              const bool both = id(printer_count) > 1 && !sp.printer.empty();
+              lv_obj_t *box = lv_obj_create(row);
+              lv_obj_set_size(box, 88, both ? 30 : 15);
+              lv_obj_set_style_pad_all(box, 0, 0);
+              lv_obj_set_style_border_width(box, 0, 0);
+              lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+              lv_obj_set_clickable(box, false);
+              lv_obj_set_scrollable(box, false);
+              auto line = [box](const std::string &t, int y) {
+                lv_obj_t *l = lv_label_create(box);
+                lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+                lv_label_set_text(l, t.c_str());
+                lv_obj_set_style_text_font(l, id(roboto_12), 0);
+                lv_obj_set_style_text_color(l, lv_color_hex(0xBBBBCC), 0);
+                lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+                lv_obj_set_size(l, 88, 15);
+                lv_obj_set_y(l, y);
+              };
+              if (both) line(sp.printer, 0);
+              line(sp.slot, both ? 15 : 0);
+            } else {
+              lv_obj_t *bar = lv_obj_create(row);
+              lv_obj_set_size(bar, 44, 6);
+              lv_obj_set_style_pad_all(bar, 0, 0);
+              lv_obj_set_style_border_width(bar, 0, 0);
+              lv_obj_set_style_radius(bar, 3, 0);
+              lv_obj_set_style_bg_color(bar, lv_color_hex(0x33334D), 0);
+              lv_obj_set_clickable(bar, false);
+              lv_obj_set_scrollable(bar, false);
+              if (pct > 0) {
+                lv_obj_t *fill = lv_obj_create(bar);
+                lv_obj_set_size(fill, std::max(3, 44 * pct / 100), 6);
+                lv_obj_set_style_pad_all(fill, 0, 0);
+                lv_obj_set_style_border_width(fill, 0, 0);
+                lv_obj_set_style_radius(fill, 3, 0);
+                lv_obj_set_style_bg_color(fill, lv_color_hex(0x4ECDC4), 0);
+                lv_obj_set_clickable(fill, false);
+              }
+              lv_obj_set_style_text_align(label(pct < 0 ? "?" : std::to_string(pct) + "%", text, true, 36, 0),
+                                          LV_TEXT_ALIGN_RIGHT, 0);
+            }
+            lv_obj_add_event_cb(row, [](lv_event_t *e) {
+              id(shelf_spool_open).execute((int)(intptr_t) lv_event_get_user_data(e));
+            }, LV_EVENT_CLICKED, (void*)(intptr_t) sp.id);
+          }
+          id(shelf_built) = to;
+          // More were found than are kept.
+          const auto v = bambuddy->get_location_view();
+          if (to == (int) spools.size() && to > from && v.total > to) {
+            lv_obj_t *l = lv_label_create(parent);
+            lv_label_set_text(l, ("and " + std::to_string(v.total - to) + " more").c_str());
+            lv_obj_set_width(l, lv_pct(100));
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xBBBBCC), 0);
+          }
+
+  # The same for the list of locations.
+  - id: shelf_add_locations
+    then:
+      - lambda: |-
+          lv_obj_t *parent = id(shelf_rows);
+          const int from = id(shelf_built);
+          const int to = std::min(from + 3, (int) id(shelf_locations).size());
+          for (int i = from; i < to; i++) {
+            const auto &r = id(shelf_locations)[i];
+            lv_obj_t *row = lv_button_create(parent);
+            lv_obj_add_style(row, id(sty_card), 0);
+            lv_obj_set_width(row, lv_pct(100));
+            lv_obj_set_height(row, 40);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_style_pad_left(row, 12 + 20 * r.indent, 0);
+            lv_obj_set_style_pad_right(row, 12, 0);
+            lv_obj_set_style_pad_column(row, 8, 0);
+            lv_obj_set_style_shadow_width(row, 0, 0);
+            lv_obj_t *l = lv_label_create(row);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+            lv_label_set_text(l, r.label.c_str());
+            lv_obj_set_height(l, 20);
+            lv_obj_set_flex_grow(l, 1);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xDDDDEE), 0);
+            if (r.linked) {
+              lv_obj_t *i = lv_label_create(row);
+              lv_label_set_text(i, "\U000F0396");
+              lv_obj_set_style_text_font(i, id(mdi_24), 0);
+              lv_obj_set_style_text_color(i, lv_color_hex(0xAAAACC), 0);
+            }
+            if (r.count >= 0) {
+              lv_obj_t *c = lv_label_create(row);
+              lv_label_set_text(c, std::to_string(r.count).c_str());
+              lv_obj_set_style_text_color(c, lv_color_hex(0xBBBBCC), 0);
+            }
+            lv_obj_add_event_cb(row, [](lv_event_t *e) {
+              const auto r = id(shelf_locations)[(int)(intptr_t) lv_event_get_user_data(e)];
+              id(shelf_goto).execute(r.kind, r.location_id, r.name);
+            }, LV_EVENT_CLICKED, (void*)(intptr_t) i);
+          }
+          id(shelf_built) = to;
+
+  # Fill the rest of the screen, with time to draw and handle touches between.
+  - id: shelf_fill
+    mode: restart
+    then:
+      - repeat:
+          count: !lambda 'return ${screen_height} / 40 / 3 + 1;'
+          then:
+            - delay: 10ms
+            - lambda: |-
+                if (id(active_tab) != 4 || id(shelf_built) == 0) return;
+                if (id(shelf_built) > ${screen_height} / 40) return;
+                id(shelf_building) = true;
+                id(shelf_add_rows).execute();
+                id(shelf_building) = false;
+
+  # A row was tapped: the spool, with Move and Print Label.
+  - id: shelf_spool_open
+    parameters:
+      spool_id: int
+    then:
+      - lambda: |-
+          for (const auto &sp : bambuddy->get_location_spools()) {
+            if (sp.id != spool_id) continue;
+            id(shelf_spool_id) = spool_id;
+            std::string title = sp.brand;
+            for (const auto &part : {sp.material, sp.subtype})
+              if (!part.empty()) title += (title.empty() ? "" : " ") + part;
+            lv_label_set_text(id(shelf_spool_title), title.empty() ? "Spool" : title.c_str());
+            std::string sub = "#" + std::to_string(sp.id);
+            if (!sp.color_name.empty()) sub += " \xC2\xB7 " + sp.color_name;
+            if (sp.label_weight_g > 0.0f) {
+              char w[32];
+              snprintf(w, sizeof(w), " \xC2\xB7 %.0f / %.0f g", sp.remaining_g, sp.label_weight_g);
+              sub += w;
+            }
+            lv_label_set_text(id(shelf_spool_sub), sub.c_str());
+            lv_label_set_text(id(shelf_spool_where), sp.location.empty() ? "No location" : sp.location.c_str());
+            std::string loaded = "Loaded in ";
+            if (!sp.printer.empty()) loaded += sp.printer + " \xC2\xB7 ";
+            loaded += sp.slot;
+            lv_label_set_text(id(shelf_spool_loaded), loaded.c_str());
+            lv_obj_set_hidden(id(shelf_spool_loaded), !sp.loaded());
+            #ifdef USE_LABEL_PRINTER
+            lv_obj_set_hidden(id(shelf_print_btn), label_printer::global_label_printer == nullptr);
+            #endif
+            lv_obj_set_hidden(id(shelf_spool_modal), false);
+          }
+
+  # Move on that popup: the location picker, for this spool.
+  - id: shelf_spool_move
+    then:
+      - lambda: |-
+          lv_obj_set_hidden(id(shelf_spool_modal), true);
+          for (const auto &sp : bambuddy->get_location_spools()) {
+            if (sp.id != id(shelf_spool_id)) continue;
+            id(location_pick_scan)    = 0;
+            id(location_pick_shelf)   = true;
+            id(location_pick_group)   = "";
+            id(location_pick_spool)   = sp.id;
+            id(location_pick_current) = sp.location;
+            std::string sub = "Spool #" + std::to_string(sp.id);
+            if (!sp.material.empty()) sub += " \u00B7 " + sp.material;
+            if (!sp.color_name.empty()) sub += " \u00B7 " + sp.color_name;
+            lv_label_set_text(id(location_pick_title), "Storage Location");
+            lv_label_set_text(id(location_pick_sub), sub.c_str());
+            lv_obj_set_hidden(id(location_pick_modal), false);
+            id(render_location_pick).execute();
+          }
+
   # Build the "all smart plugs" popup list from scratch every time the plug
   # list changes (see the generation-diff check in the interval lambda) —
-  # same dynamic-rows-in-C++ pattern as render_storage_locations above, for
+  # same dynamic-rows-in-C++ pattern as render_location_pick above, for
   # the same reason: an unbounded, externally-managed list with no
   # reasonable static cap.
   - id: render_plug_list
@@ -1673,6 +2186,10 @@ script:
             {
               const std::string &loc = fi.storage_location;
               const bool offer = loc.empty() && fi.spool_id > 0 && !s.storage_locations.empty();
+              // Taken out of the AMS, and not back in one: say where it goes.
+              const bool from_ams = s.last_tag_uid.compare(0, 4, "ams:") == 0;
+              lv_obj_set_hidden(id(nfc_location_back),
+                                loc.empty() || !from_ams || s.assign_success || !s.assign_note.empty());
               if (loc.empty() && !offer) {
                 lv_obj_set_hidden(id(nfc_location_badge), true);
               } else {
@@ -1694,7 +2211,7 @@ script:
                   lv_point_t sz;
                   while (true) {
                     lv_text_get_size(&sz, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-                    size_t cut = text.find(" / ");
+                    size_t cut = bambuddy_api::location_level_end(text);
                     if (sz.x <= avail || cut == std::string::npos) break;
                     text.erase(0, cut + 3);
                   }
@@ -1891,6 +2408,17 @@ script:
             }
             #endif
 
+            // Store here: with a home location that the spool isn't in yet.
+            {
+              bool home = false, stored = false;
+              for (const auto &l : s.storage_locations) {
+                if (!bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group))) continue;
+                home = true;
+                stored |= l.name == fi.storage_location;
+              }
+              lv_obj_set_hidden(id(btn_nfc_store), !home || stored || fi.spool_id <= 0);
+            }
+
             // ---- Pending load note beside Done (bambuddy#3756): teal while a
             // slot loads, amber when nothing was assigned ----
             if (!s.assign_note.empty() && fi.spool_id > 0) {
@@ -1903,6 +2431,7 @@ script:
               lv_obj_set_hidden(id(nfc_assign_note), false);
               lv_obj_set_hidden(id(btn_nfc_weight), true);
               lv_obj_set_hidden(id(btn_nfc_print), true);
+              lv_obj_set_hidden(id(btn_nfc_store), true);
             } else {
               lv_obj_set_hidden(id(nfc_assign_note), true);
             }
@@ -2153,20 +2682,55 @@ script:
             }
           }
 
-          // ---- Storage Locations: rebuild rows when the list changes ----
+          // ---- Storage locations: redraw when the list changes ----
           static uint32_t prev_loc_gen = 0;
           uint32_t loc_gen = s.storage_locations_generation;
           if (loc_gen != prev_loc_gen) {
             prev_loc_gen = loc_gen;
-            id(render_storage_locations).execute();
-            if (!lv_obj_is_hidden(id(location_pick_modal)))
-              id(render_location_pick).execute();
+            id(storage_locations_changed).execute();
           }
+
+          // ---- Storage view ----
+          // A location tag scanned with nothing on the NFC tab opens it on the
+          // Storage tab, and so does the home location after a minute without
+          // use, unless a dialog is up.
+          {
+            static uint32_t prev_tag_gen = 0;
+            const bool tag = s.location_tag_generation != prev_tag_gen;
+            prev_tag_gen = s.location_tag_generation;
+            const bool at_home = id(active_tab) == 4 && id(shelf_kind) == id(home_kind) &&
+                (id(home_kind) == bambuddy_api::LocationView::GROUP ? id(shelf_name) == id(home_group)
+                                                                    : id(shelf_loc) == id(home_loc));
+            const bool go_home = !tag && id(home_kind) != 0 && !at_home &&
+                                 lv_disp_get_inactive_time(NULL) >= 60000;
+            if (tag || go_home) {
+              lv_obj_t *blockers[] = {id(ams_modal_card), id(printer_modal), id(confirm_modal),
+                                      id(keypad_modal), id(plate_clear_popup), id(tag_write_modal),
+                                      id(location_link_modal), id(plug_list_modal),
+                                      id(location_pick_modal), id(shelf_spool_modal),
+                                      id(nfc_unlinked_panel), id(nfc_picker_panel)};
+              bool blocked = s.spool_selected;
+              for (auto *b : blockers) blocked |= !lv_obj_is_hidden(b);
+              for (const auto &l : s.storage_locations) {
+                if (blocked) break;
+                if (tag ? l.id != s.location_tag_id
+                        : !bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group))) continue;
+                id(qs_close).execute();
+                if (go_home && id(home_kind) == bambuddy_api::LocationView::GROUP)
+                  id(shelf_goto).execute(bambuddy_api::LocationView::GROUP, 0, id(home_group));
+                else
+                  id(shelf_goto).execute(bambuddy_api::LocationView::LOCATION, l.id, l.name);
+                break;
+              }
+            }
+          }
+          if (id(active_tab) == 4) id(shelf_tick).execute();
 
           // ---- Location picker: only good for the spool it was opened for,
           // where that spool was then. A new scan, a timeout, or a location
           // tag scanned meanwhile closes it. In link mode: only for that scan. ----
-          if (!lv_obj_is_hidden(id(location_pick_modal))) {
+          // From the storage view: until a tab switch (apply_tab).
+          if (!lv_obj_is_hidden(id(location_pick_modal)) && !id(location_pick_shelf)) {
             const bool stale = id(location_pick_scan) != 0
                 ? (s.spool_selected || s.nfc_scan_generation != id(location_pick_scan) ||
                    s.nfc_state != bambuddy_api::NFCTagState::PRESENT)

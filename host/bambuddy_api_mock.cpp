@@ -12,9 +12,11 @@
 #ifdef USE_HOST
 #include "esphome/core/hal.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <map>
 
 namespace esphome {
 namespace bambuddy_api {
@@ -44,6 +46,20 @@ const DemoSpool DEMO_SPOOLS[] = {
     {34, "PETG", "Translucent", "Sunlu", "7FDBFF", "Ice Blue", 1000, 50},
 };
 
+// More of the inventory, on the shelf rather than in an AMS. Only the storage
+// view shows these.
+const DemoSpool STORED_SPOOLS[] = {
+    {33, "PLA", "Matte", "Bambu Lab", "8E9089", "Ash Gray", 1000, 820},
+    {31, "PETG", "", "Polymaker", "1F6F54", "Forest Green", 1000, 370},
+    {28, "PLA", "Silk", "eSUN", "B87333", "Copper", 1000, 1000},
+    {25, "PA6", "CF", "Polymaker", "2B2B2B", "Black", 500, 145},
+    {22, "PLA", "Basic", "Bambu Lab", "0086D6", "Cyan", 1000, 930},
+    {21, "PLA", "Basic", "Bambu Lab", "F4EE2A", "Yellow", 1000, 560},
+    {19, "PETG", "", "Sunlu", "D32F2F", "Red", 1000, 1000},
+    {16, "ABS", "", "Polymaker", "E8E8E8", "White", 1000, 215},
+    {12, "ASA", "", "Polymaker", "37474F", "Dark Gray", 1000, 700},
+};
+
 // Spools created from tags ("Add to Inventory"), appended after the demo set.
 // std::deque keeps element addresses stable, so the DemoSpool pointers and
 // the interned strings they point into stay valid as more are added.
@@ -62,7 +78,18 @@ const DemoSpool *find_demo_spool(int id) {
     if (s.id == id) return &s;
   for (const auto &s : DEMO_SPOOLS)
     if (s.id == id) return &s;
+  for (const auto &s : STORED_SPOOLS)
+    if (s.id == id) return &s;
   return nullptr;
+}
+
+// Where the demo spools are stored, matching the spool counts in setup().
+std::map<int, std::string> &spool_locations() {
+  static std::map<int, std::string> locations = {
+      {33, "Shelf A"}, {31, "Shelf A"}, {28, "Shelf A"}, {39, "Shelf A"}, {25, "Dry Box"}, {37, "Dry Box"},
+      {22, "Garage / Shelf 1"}, {21, "Garage / Shelf 1"}, {19, "Garage / Shelf 2"}, {16, "Garage / Shelf 2"},
+      {12, "Garage / Shelf 3"}};
+  return locations;
 }
 
 AMSTray demo_tray(int slot, const DemoSpool *s) {
@@ -203,7 +230,10 @@ void BambuddyAPIComponent::setup() {
   ds.recent_spools_generation++;
   ds.storage_locations = {{1, "Shelf A", "04AABBCCDDEE01", 4},
                           {2, "Dry Box", "", 2},
-                          {3, "Drawer 3", "", 0}};
+                          {3, "Drawer 3", "", 0},
+                          {4, "Garage / Shelf 1", "", 2},
+                          {5, "Garage / Shelf 2", "", 2},
+                          {6, "Garage / Shelf 3", "", 1}};
   ds.storage_locations_generation++;
 }
 
@@ -475,6 +505,66 @@ void BambuddyAPIComponent::archive_spool(int spool_id) {
   set_status("Spool archived");  // same message as the real component
 }
 
+// ---- Storage view ----
+void BambuddyAPIComponent::open_location_view(LocationView::Kind kind, int location_id,
+                                              const std::string &name) {
+  location_view_.kind = kind;
+  location_view_.location_id = location_id;
+  location_view_.name = name;
+  refresh_location_view();
+}
+
+void BambuddyAPIComponent::close_location_view() {
+  location_view_.kind = LocationView::CLOSED;
+  location_view_.generation++;
+  location_spools_.clear();
+}
+
+void BambuddyAPIComponent::refresh_location_view() {
+  auto &v = location_view_;
+  if (v.kind == LocationView::CLOSED) return;
+  location_spools_.clear();
+  std::vector<DemoSpool> spools(std::begin(DEMO_SPOOLS), std::end(DEMO_SPOOLS));
+  spools.insert(spools.end(), std::begin(STORED_SPOOLS), std::end(STORED_SPOOLS));
+  spools.insert(spools.end(), created_spools().begin(), created_spools().end());
+  for (const auto &s : spools) {
+    const std::string loc = spool_locations()[s.id];
+    bool match = v.kind == LocationView::UNASSIGNED ? loc.empty()
+               : v.kind == LocationView::GROUP      ? location_in_group(loc, v.name)
+                                                    : !loc.empty() && loc == v.name;
+    if (!match) continue;
+    LocationSpool sp;
+    sp.id = s.id;
+    sp.material = s.material;
+    sp.subtype = s.subtype;
+    sp.color_name = s.color_name;
+    sp.brand = s.brand;
+    sp.color_hex = s.color_hex;
+    sp.location = loc;
+    sp.label_weight_g = s.label_weight_g;
+    sp.remaining_g = s.remaining_g;
+    for (const auto &u : display_state_.ams_units)
+      for (const auto &t : u.trays)
+        if (t.spool_id == s.id) {
+          sp.slot = unit_display_name(u, display_state_.dual_nozzle);
+          if (!u.is_vt && !u.is_ht) sp.slot += " \xC2\xB7 " + std::to_string(t.slot + 1);
+          const size_t sel = display_state_.selected_printer_idx;
+          if (sel < display_state_.printers.size()) sp.printer = display_state_.printers[sel].name;
+        }
+    location_spools_.push_back(sp);
+  }
+  std::sort(location_spools_.begin(), location_spools_.end(),
+            [](const LocationSpool &a, const LocationSpool &b) {
+              return a.material != b.material ? a.material < b.material : a.color_name < b.color_name;
+            });
+  v.total = (int) location_spools_.size();
+  if (location_spools_.size() > LocationView::MAX_SPOOLS) location_spools_.resize(LocationView::MAX_SPOOLS);
+  v.state = LocationView::READY;
+  v.stale = false;
+  v.updated_ms = millis();
+  v.generation++;
+}
+
 // ---- Storage locations ----
 void BambuddyAPIComponent::request_storage_locations() { display_state_.storage_locations_generation++; }
 
@@ -516,6 +606,14 @@ void BambuddyAPIComponent::set_spool_location(int spool_id, int location_id) {
     if (l.id == location_id) name = l.name;
   if (ds.spool_selected && ds.current_filament.spool_id == spool_id)
     ds.current_filament.storage_location = name;
+  std::string &loc = spool_locations()[spool_id];
+  for (auto &l : ds.storage_locations) {
+    if (!loc.empty() && l.name == loc) l.spool_count--;
+    if (l.id == location_id) l.spool_count++;
+  }
+  loc = name;
+  ds.storage_locations_generation++;
+  refresh_location_view();
   set_status(location_id > 0 ? "Assigned to " + name : "Location cleared");
 }
 
@@ -567,6 +665,8 @@ void BambuddyAPIComponent::on_tag_scanned(const std::string &uid, const std::str
       ds.current_filament.storage_location = l.name;
       set_status("Assigned to " + l.name);
     } else {
+      ds.location_tag_id = l.id;
+      ds.location_tag_generation++;
       set_status("Location tag: " + l.name);
     }
     return;
@@ -765,6 +865,13 @@ void BambuddyAPIComponent::sim_ams_remove() {
     }
   }
   set_status("No assigned spool in the AMS");
+}
+
+void BambuddyAPIComponent::sim_location_view(LocationView::State state, bool stale) {
+  location_view_.state = state;
+  location_view_.stale = stale;
+  if (state != LocationView::READY) location_spools_.clear();
+  location_view_.generation++;
 }
 
 void BambuddyAPIComponent::sim_scale_offline() {

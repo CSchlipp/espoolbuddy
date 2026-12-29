@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <deque>
@@ -301,7 +302,8 @@ struct FilamentInfo {
   float label_weight_g = 0; // full spool filament weight (g)
   float weight_used_g = 0;  // filament consumed (g)
   float core_weight_g = 0;  // empty spool body weight (g)
-  std::string storage_location;  // location name, "" if unassigned
+  int location_id = 0;           // 0 if unassigned, or only known by name
+  std::string storage_location;  // as StorageLocation::name, "" if unassigned
 };
 
 /** One spool slot inside an AMS unit */
@@ -367,7 +369,7 @@ struct SpoolSummary {
 /** A Bambuddy storage location (shelf/bin), optionally linked to an NFC tag */
 struct StorageLocation {
   int id{0};
-  std::string name;
+  std::string name;        // with the locations it is in: "Garage / Shelf 2"
   std::string identifier;  // linked tag UID, "" if unlinked
   int spool_count{0};
   // Same purpose as SpoolSummary's — lets api_get_locations() skip
@@ -378,6 +380,83 @@ struct StorageLocation {
   }
   bool operator!=(const StorageLocation &o) const { return !(*this == o); }
 };
+
+/** One spool in the storage view (LocationView) */
+struct LocationSpool {
+  int id{0};
+  std::string material;
+  std::string subtype;
+  std::string color_name;
+  std::string brand;
+  std::string color_hex;  // 6-char RGB, "" if unknown
+  std::string location;   // storage location name, "" if none
+  float label_weight_g{0.0f};
+  float remaining_g{0.0f};
+  std::string printer;    // where it is loaded, on any printer: the printer's name
+  std::string slot;       // ... and "AMS-A \xC2\xB7 2", "Ext"; "" if not loaded
+  bool loaded() const { return !slot.empty(); }
+  int remaining_pct() const {
+    if (label_weight_g <= 0.0f) return -1;
+    int pct = (int) (remaining_g * 100.0f / label_weight_g + 0.5f);
+    return pct < 0 ? 0 : pct > 100 ? 100 : pct;
+  }
+  bool operator==(const LocationSpool &o) const {
+    return id == o.id && material == o.material && subtype == o.subtype && color_name == o.color_name &&
+           brand == o.brand && color_hex == o.color_hex && location == o.location &&
+           label_weight_g == o.label_weight_g && remaining_g == o.remaining_g && printer == o.printer &&
+           slot == o.slot;
+  }
+  bool operator!=(const LocationSpool &o) const { return !(*this == o); }
+};
+
+/** What the storage view shows. Its spools are read separately
+ *  (get_location_spools()), and none of it is in DisplayState: that is copied
+ *  several times a second, and a location can hold a lot of spools. */
+struct LocationView {
+  enum Kind : uint8_t {
+    CLOSED,
+    LOCATION,    // one storage location (location_id)
+    GROUP,       // every location named `name` or below it (`name / ...`, `name - ...`)
+    UNASSIGNED,  // spools without a storage location
+  } kind{CLOSED};
+  enum State : uint8_t { LOADING, READY, FAILED } state{LOADING};
+  int location_id{0};
+  std::string name;
+  bool stale{false};        // READY, but the last refresh failed
+  uint32_t updated_ms{0};   // millis() of the last complete read
+  int total{0};             // spools found; more than are kept if above MAX_SPOOLS
+  uint32_t generation{0};   // bumped when the spools or the state change
+  static constexpr size_t MAX_SPOOLS = 90;
+};
+
+// A location name can have levels: "Garage / Shelf 1" or "Garage - Shelf 1".
+// Returns where the next separator (3 characters) starts, npos if there is none.
+inline size_t location_level_end(const std::string &name, size_t from = 0) {
+  return std::min(name.find(" / ", from), name.find(" - ", from));
+}
+
+/** A row of the list of storage locations: a location, or a group of them. */
+struct LocationRow {
+  int indent;
+  std::string label;
+  int count;  // spools, -1 if unknown
+  LocationView::Kind kind;
+  int location_id;
+  std::string name;
+  bool linked{false};  // has an NFC tag
+};
+
+// Whether a location name is `prefix` itself or a level below it.
+inline bool location_in_group(const std::string &name, const std::string &prefix) {
+  return name.compare(0, prefix.size(), prefix) == 0 &&
+         (name.size() == prefix.size() || location_level_end(name, prefix.size()) == prefix.size());
+}
+
+// Whether a LocationView of this kind (its location_id, name) covers a location.
+inline bool location_in_view(const StorageLocation &loc, int kind, int location_id, const std::string &name) {
+  return kind == LocationView::LOCATION ? loc.id == location_id
+                                        : kind == LocationView::GROUP && location_in_group(loc.name, name);
+}
 
 /** A Bambuddy smart plug relevant to the current context (see
  *  DisplayState::plugs) — either assigned to the selected printer, or not
@@ -551,12 +630,16 @@ struct DisplayState {
   uint32_t ams_removed_toast_expiry_ms{0};
   std::string ams_removed_spool_desc;
 
-  // Storage locations. Refreshed periodically and on Storage Locations
-  // screen entry.
+  // Storage locations. Refreshed periodically and when the Storage
+  // tab shows the list.
   std::vector<StorageLocation> storage_locations;
   bool storage_locations_loading{false};
   uint32_t storage_locations_generation{0};
-  // Set by the Storage Locations screen's "Scan to Link" button; the next
+  // A location tag was scanned with no spool staged: the UI opens the storage
+  // view for location_tag_id each time the generation changes.
+  int location_tag_id{0};
+  uint32_t location_tag_generation{0};
+  // Set by the tag button of a location on the Storage tab; the next
   // NFC scan links that tag's UID to this location instead of resolving it
   // as a spool tag. 0 = not in link mode.
   int location_link_pending_id{0};
@@ -723,6 +806,26 @@ class BambuddyAPIComponent : public Component {
   // location with location_id 0. Enqueues SET_SPOOL_LOCATION, the same job a
   // location-tag scan uses.
   void set_spool_location(int spool_id, int location_id);
+
+  // ---- Storage view ----
+  // Show the spools of one location (LOCATION, id), of every location below a
+  // name (GROUP, name), or without a location (UNASSIGNED). The HTTP task
+  // reads the spool list now and keeps it fresh until close_location_view().
+  void open_location_view(LocationView::Kind kind, int location_id, const std::string &name);
+  void close_location_view();
+  void refresh_location_view();  // the Retry button
+  LocationView get_location_view() {
+    lock_state();
+    LocationView v = location_view_;
+    unlock_state();
+    return v;
+  }
+  std::vector<LocationSpool> get_location_spools() {
+    lock_state();
+    std::vector<LocationSpool> v = location_spools_;
+    unlock_state();
+    return v;
+  }
 
   // ---- Smart plugs ----
   // Fetch the plug list, filter it down to `plugs` (every plug assigned to
@@ -928,6 +1031,7 @@ class BambuddyAPIComponent : public Component {
   void sim_assign_timeout();  // expire the pending auto-assignment now
   void sim_scale_reading(float gross, bool stable);  // a reading from the scale
   void sim_scale_offline();   // stop scale pushes (scale_ok = false)
+  void sim_location_view(LocationView::State state, bool stale);  // e.g. FAILED: the spools couldn't be read
   void sim_plate_clear();     // printer waits for the build plate to be cleared
   void sim_ams_remove();      // take the first assigned spool out of the AMS
   void sim_tag_write_result(bool success);  // finish the write shown in the modal
@@ -1228,11 +1332,14 @@ class BambuddyAPIComponent : public Component {
   //   http_post_direct   full URL (scale→console push: short timeout, no
   //                      API key, failures logged at DEBUG since pushes
   //                      fail routinely while the console is offline)
+  //   on_data          — gets the body of a 2xx answer in pieces, as it
+  //                      arrives; response_body then stays empty
   // ------------------------------------------------------------------
   bool http_request(esp_http_client_method_t method, const std::string &url,
                     const std::string &json_body, std::string &response_body,
                     int timeout_ms, bool with_api_key, bool quiet,
-                    int *status = nullptr);
+                    int *status = nullptr,
+                    const std::function<void(const char *, int)> *on_data = nullptr);
   // Build <backend_url><prefix><path>, trimming a trailing '/' from backend_url.
   std::string backend_url_for(const char *prefix, const std::string &path) const;
   // status, if given, receives the HTTP status, or 0 when nothing answered.
@@ -1377,9 +1484,16 @@ class BambuddyAPIComponent : public Component {
   // Stream a spool-list response (a JSON array) one top-level object at a time,
   // so a large inventory is never buffered whole. Calls on_object for each
   // object until it returns true. Returns false if the request could not be
-  // made or the backend answered non-2xx.
+  // made or the backend answered non-2xx. complete (optional) says whether the
+  // whole response arrived: false after a connection lost part-way, or when
+  // on_object stopped the read.
   bool stream_spool_objects(const std::string &path,
-                            const std::function<bool(const std::string &)> &on_object);
+                            const std::function<bool(const std::string &)> &on_object,
+                            bool *complete = nullptr);
+
+  // Storage view (HTTP task): read the spools again when that is due.
+  void service_location_view(uint32_t now);
+  bool job_waiting();
 
   // ---- Pending load (bambuddy#3756) ----
   // With a Bambuddy that lists "pending_load" under features, the console
@@ -1891,6 +2005,14 @@ class BambuddyAPIComponent : public Component {
   SemaphoreHandle_t state_mutex_{nullptr};   // guards display_state_
   SemaphoreHandle_t job_mutex_{nullptr};     // guards job_queue_
   std::deque<HttpJob> job_queue_;
+
+  // Storage view. The first three are guarded by state_mutex_.
+  LocationView location_view_;
+  std::vector<LocationSpool> location_spools_;
+  uint32_t location_view_seq_{0};               // bumped by open and close: a read for an older one is dropped
+  std::atomic<bool> location_view_due_{false};  // read again now
+  uint32_t location_view_read_ms_{0};           // last attempt (HTTP task only)
+  int location_view_count_{-1};                 // Bambuddy's spool count at that attempt (HTTP task only)
 
   // Display / shared state (guarded by state_mutex_)
   DisplayState display_state_;

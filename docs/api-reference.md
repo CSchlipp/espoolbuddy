@@ -63,7 +63,7 @@ still only talks to Bambuddy — Bambuddy proxies to Spoolman. All paths are und
 | Purpose | `internal` | `spoolman` |
 |---|---|---|
 | Get one spool | `GET /inventory/spools/{id}` | `GET /spoolman/inventory/spools/{id}` |
-| List spools (NFC picker; spools that already have a tag are skipped) | `GET /inventory/spools` | `GET /spoolman/inventory/spools` |
+| List spools (NFC picker, where spools that already have a tag are skipped, and Storage tab) | `GET /inventory/spools` | `GET /spoolman/inventory/spools` |
 | Link a tag to a spool | `PATCH /inventory/spools/{id}/link-tag` `{tag_uid, tray_uuid, tag_type, data_origin}` | `PATCH /spoolman/inventory/spools/{id}/tag` `{tag_uid, tray_uuid}` — `tray_uuid` is left out when empty (it must be 32 hex characters) |
 | Unlink a tag | same endpoint, empty values | `PATCH /spoolman/inventory/spools/{id}` `{"tag_uid": null}` |
 | Create a spool from a tag | `POST /inventory/spools` (tag in the body) | `POST /spoolman/inventory/spools`, then `PATCH …/{id}/tag` |

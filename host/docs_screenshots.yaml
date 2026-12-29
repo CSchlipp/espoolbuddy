@@ -55,7 +55,37 @@ esphome:
         - script.execute: qs_open
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: quick-settings}
+
         - script.execute: qs_close
+
+        # ==== Storage tab: the locations, the spools in one, a spool's popup ====
+        - lambda: 'lv_obj_send_event(id(nav_storage), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage}
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 0), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-spools}
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 0), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-spool}
+        - lambda: 'lv_obj_set_hidden(id(shelf_spool_modal), true);'
+        - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        # The Garage (all) group, then one of its shelves as the home location
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 3), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-group}
+        - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 4), LV_EVENT_CLICKED, nullptr);'
+        - lambda: 'lv_obj_send_event(id(shelf_home_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-home}
+        - lambda: 'lv_obj_send_event(id(shelf_home_btn), LV_EVENT_CLICKED, nullptr);'
+        - lambda: 'lv_obj_send_event(id(shelf_tag_btn), LV_EVENT_CLICKED, nullptr);'
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-link}
+        - lambda: 'lv_obj_send_event(id(location_link_cancel_btn), LV_EVENT_CLICKED, nullptr);'
 
         # ==== Weighing (Scale tab) ====
         - lambda: 'id(active_tab) = 2;'
@@ -81,6 +111,17 @@ esphome:
         - lambda: 'bambuddy->on_tag_scanned("04A1B2C3D4E5F6", "", 0x00, "ntag", nullptr, "ndef");'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: nfc-spool}
+
+        # Store here, only with a home location: Garage / Shelf 1, for this step
+        - lambda: |-
+            id(home_loc) = 4;
+            id(home_kind) = bambuddy_api::LocationView::LOCATION;
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: nfc-store-here}
+        - lambda: |-
+            id(home_loc) = 0;
+            id(home_kind) = bambuddy_api::LocationView::CLOSED;
+        - delay: 500ms
 
         # Quick Weight, stable reading: recorded directly
         - lambda: 'lv_obj_send_event(id(btn_nfc_weight), LV_EVENT_CLICKED, nullptr);'
@@ -123,8 +164,12 @@ esphome:
 
         # A spool taken out of the AMS is staged like a scan
         - lambda: 'bambuddy->sim_ams_remove();'
-        - delay: 1200ms
+        # It belongs in a location (the header message goes away after a while)
+        - lambda: 'bambuddy->set_spool_location(bambuddy->snapshot().current_filament.spool_id, 5);'
+        - delay: 8s
         - snapshot.take: {id: main_display, filename: ams-removed}
+        - lambda: 'bambuddy->set_spool_location(bambuddy->snapshot().current_filament.spool_id, 0);'
+        - delay: 8s
 
         # It's empty: Quick Weight records it, then the archive proposal (kept)
         - lambda: 'bambuddy->sim_scale_reading(240.0f, true);'
@@ -167,6 +212,9 @@ esphome:
 
         # "Link to Location" -> location picker in link mode (full UI only)
         - lambda: 'lv_obj_send_event(id(btn_link_location), LV_EVENT_CLICKED, nullptr);'
+        - delay: 200ms
+        # Down to Shelf A, the last row, which has a tag
+        - lambda: 'lv_obj_scroll_to_view_recursive(lv_obj_get_child(id(location_pick_rows), -1), LV_ANIM_OFF);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: location-link}
         - lambda: 'lv_obj_send_event(id(location_pick_cancel_btn), LV_EVENT_CLICKED, nullptr);'
@@ -292,11 +340,5 @@ esphome:
         - lambda: 'lv_obj_set_hidden(id(content_features), false);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: settings-features}
-        - lambda: |-
-            lv_obj_set_hidden(id(content_features), true);
-            lv_obj_set_hidden(id(content_storage), false);
-        - delay: 1200ms
-        - snapshot.take: {id: main_display, filename: settings-storage}
-
         - delay: 500ms
         - lambda: 'exit(0);'

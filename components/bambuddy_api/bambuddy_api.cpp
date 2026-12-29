@@ -68,6 +68,9 @@ static bool assignment_is_slot(int a_ams, int a_tray, int unit_id, int slot) {
 struct HttpContext {
   std::string body;
   int status_code = 0;
+  // Takes the body of a 2xx answer as it arrives, instead of collecting it.
+  const std::function<void(const char *, int)> *on_data = nullptr;
+  bool streamed = false;  // on_data was called
 };
 
 static esp_err_t http_event_handler(esp_http_client_event_t *evt) {
@@ -75,6 +78,12 @@ static esp_err_t http_event_handler(esp_http_client_event_t *evt) {
   switch (evt->event_id) {
     case HTTP_EVENT_ON_DATA:
       if (evt->data_len > 0 && ctx) {
+        const int status = esp_http_client_get_status_code(evt->client);
+        if (ctx->on_data != nullptr && status >= 200 && status < 300) {
+          ctx->streamed = true;
+          (*ctx->on_data)(reinterpret_cast<const char *>(evt->data), evt->data_len);
+          break;
+        }
         ctx->body.append(reinterpret_cast<const char *>(evt->data),
                          evt->data_len);
       }
@@ -783,6 +792,8 @@ void BambuddyAPIComponent::http_task_loop() {
 
     service_pending_load(now);  // again, if the polls above took a while
 
+    service_location_view(now);
+
     // Not while Bambuddy reports the slot loading: nothing to watch for then,
     // and every request costs the console a TLS handshake.
     if (pending_assign_spool_id_ > 0 && !(pending_load_loading_ && !local_assign_matching()) &&
@@ -899,7 +910,7 @@ void BambuddyAPIComponent::on_tag_scanned(const std::string &uid,
   link_pending_id = display_state_.location_link_pending_id;
   unlock_state();
   if (link_pending_id > 0) {
-    // "Scan to Link" mode, armed from the Storage Locations screen: this
+    // Link mode, armed by a location's tag button on the Storage tab: this
     // scan claims the tag for that location instead of resolving a spool.
     // Guard against the same tag ending up linked to two locations at
     // once (which would make a later scan of it ambiguous) — refuse and
@@ -957,6 +968,10 @@ void BambuddyAPIComponent::on_tag_scanned(const std::string &uid,
       enqueue_job(job);
       set_status("Assigned to " + matched.name);
     } else {
+      lock_state();
+      display_state_.location_tag_id = matched.id;
+      display_state_.location_tag_generation++;
+      unlock_state();
       set_status("Location tag: " + matched.name);
     }
     return;
@@ -2103,8 +2118,13 @@ void BambuddyAPIComponent::api_get_spool(int spool_id, bool check_empty) {
   float tmin      = parse_json_float(resp, "nozzle_temp_min", 0.0f);
   float tmax      = parse_json_float(resp, "nozzle_temp_max", 0.0f);
   std::string storage_loc = parse_json_string(resp, "storage_location");
+  const int location_id   = parse_json_int(resp, "location_id", 0);
 
   lock_state();
+  // The name as in the list of locations: a spool has only the last part of it
+  // when its location is inside another one.
+  for (const auto &loc : display_state_.storage_locations)
+    if (loc.id == location_id) storage_loc = loc.name;
   // Only merge into the still-selected spool (guard against a race where the
   // user dismissed or scanned another tag while this GET was in flight).
   if (display_state_.spool_selected &&
@@ -2114,6 +2134,7 @@ void BambuddyAPIComponent::api_get_spool(int spool_id, bool check_empty) {
     fi.subtype    = subtype;
     fi.color_name = color_name;
     fi.brand      = brand;
+    fi.location_id = location_id;
     fi.storage_location = storage_loc;
     if (rgba.size() >= 6)    fi.color_hex = rgba.substr(0, 6);
     if (label_w > 0)         fi.label_weight_g = label_w;
@@ -2507,13 +2528,14 @@ static const char *method_name(esp_http_client_method_t m) {
 // this same call, retry once on a fresh connection before giving up, so a
 // mismatched server keep-alive timeout never surfaces as a failed heartbeat.
 // A failure on an already-fresh connection is a real connectivity problem
-// and is not retried.
+// and is not retried. Nor is one after on_data got a part of the answer.
 bool BambuddyAPIComponent::http_request(esp_http_client_method_t method,
                                          const std::string &url,
                                          const std::string &json_body,
                                          std::string &response_body,
                                          int timeout_ms, bool with_api_key,
-                                         bool quiet, int *status_out) {
+                                         bool quiet, int *status_out,
+                                         const std::function<void(const char *, int)> *on_data) {
   const char *m = method_name(method);
   if (status_out != nullptr) *status_out = 0;  // until an answer arrives
 
@@ -2526,6 +2548,7 @@ bool BambuddyAPIComponent::http_request(esp_http_client_method_t method,
 
   for (int attempt = 0; attempt < 2; attempt++) {
     HttpContext ctx;
+    ctx.on_data = on_data;
     esp_http_client_handle_t client;
 
     if (is_backend) {
@@ -2549,6 +2572,7 @@ bool BambuddyAPIComponent::http_request(esp_http_client_method_t method,
       client = http_client_;
       esp_http_client_set_url(client, url.c_str());
       esp_http_client_set_method(client, method);
+      esp_http_client_set_timeout_ms(client, timeout_ms);
       esp_http_client_set_user_data(client, &ctx);
       if (!json_body.empty()) {
         esp_http_client_set_header(client, "Content-Type", "application/json");
@@ -2609,7 +2633,7 @@ bool BambuddyAPIComponent::http_request(esp_http_client_method_t method,
     }
 
     if (err != ESP_OK) {
-      if (reused_connection) {
+      if (reused_connection && !ctx.streamed) {
         ESP_LOGD(TAG, "%s %s failed on a reused connection (%s) — retrying fresh",
                  m, url.c_str(), esp_err_to_name(err));
         reused_connection = false;  // at most one retry
@@ -4878,45 +4902,18 @@ int BambuddyAPIComponent::parse_json_int(const std::string &json,
 // returns. on_object returns true to stop reading early.
 bool BambuddyAPIComponent::stream_spool_objects(
     const std::string &path,
-    const std::function<bool(const std::string &)> &on_object) {
-  std::string url = backend_url_for("/api/v1", path);
-  esp_http_client_config_t cfg = {};
-  cfg.url = url.c_str();
-  cfg.method = HTTP_METHOD_GET;
-  cfg.timeout_ms = 8000;
-  cfg.crt_bundle_attach = esp_crt_bundle_attach;
-  cfg.transport_type = HTTP_TRANSPORT_UNKNOWN;
-  esp_http_client_handle_t client = esp_http_client_init(&cfg);
-  if (!client) return false;
-  if (!api_key_.empty())
-    esp_http_client_set_header(client, "X-API-Key", api_key_.c_str());
-
-  arch_feed_wdt();
-  esp_err_t err = esp_http_client_open(client, 0);  // 0 = no request body
-  if (err != ESP_OK) {
-    ESP_LOGW(TAG, "GET %s: open failed: %s", path.c_str(), esp_err_to_name(err));
-    esp_http_client_cleanup(client);
-    return false;
-  }
-  esp_http_client_fetch_headers(client);
-  int status = esp_http_client_get_status_code(client);
-  if (status < 200 || status >= 300) {
-    ESP_LOGW(TAG, "GET %s: HTTP %d", path.c_str(), status);
-    esp_http_client_close(client);
-    esp_http_client_cleanup(client);
-    return false;
-  }
-
+    const std::function<bool(const std::string &)> &on_object, bool *complete) {
+  if (complete != nullptr) *complete = false;
   // Streaming brace matcher: capture each top-level {...} object, ignoring the
   // enclosing array and any braces inside JSON strings.
   std::string obj;
   int  depth = 0;
   bool in_str = false, esc = false, capturing = false, stop = false;
-  char buf[512];
-  int r;
-  while (!stop && (r = esp_http_client_read(client, buf, sizeof(buf))) > 0) {
+  bool started = false;
+  const std::function<void(const char *, int)> on_data = [&](const char *buf, int len) {
+    started = true;
     arch_feed_wdt();
-    for (int i = 0; i < r && !stop; i++) {
+    for (int i = 0; i < len && !stop; i++) {
       char c = buf[i];
       if (in_str) {
         if (capturing) obj.push_back(c);
@@ -4939,14 +4936,20 @@ bool BambuddyAPIComponent::stream_spool_objects(
       if (capturing) obj.push_back(c);
     }
     // Guard against a malformed (never-closing) object growing without bound.
-    if (capturing && obj.size() > 8192) {
+    // A spool is about 1 KB plus 240 bytes for each of its K-profiles.
+    if (capturing && obj.size() > 32768) {
       capturing = false; obj.clear(); depth = 0; in_str = false; esc = false;
     }
-  }
+  };
 
-  esp_http_client_close(client);
-  esp_http_client_cleanup(client);
-  return true;
+  // Over the connection the polls keep open: the TLS handshake of a new one
+  // takes the ESP32 over a second. After a stop the rest is received and
+  // dropped, to keep that connection.
+  std::string body;
+  const bool ok = http_request(HTTP_METHOD_GET, backend_url_for("/api/v1", path), "", body, 8000,
+                               true, false, nullptr, &on_data);
+  if (complete != nullptr) *complete = ok && !stop;
+  return ok || started;
 }
 
 // Streams the list (see stream_spool_objects) and keeps only the 9 highest ids
@@ -5019,7 +5022,10 @@ void BambuddyAPIComponent::api_get_locations() {
     StorageLocation loc;
     loc.id          = parse_json_int(obj, "id", 0);
     if (loc.id <= 0) continue;
-    loc.name        = parse_json_string(obj, "name");
+    // The path of a location inside others ("Garage / Rack 1 / Shelf 2"), else
+    // the same as the name. Bambuddy before 1.4.2 doesn't send it.
+    loc.name        = parse_json_string(obj, "path");
+    if (loc.name.empty()) loc.name = parse_json_string(obj, "name");
     loc.identifier  = parse_json_string(obj, "identifier");
     loc.spool_count = parse_json_int(obj, "spool_count", 0);
     locations.push_back(std::move(loc));
@@ -5028,12 +5034,16 @@ void BambuddyAPIComponent::api_get_locations() {
   lock_state();
   display_state_.storage_locations_loading = false;
   // Only bump the generation when the fetch actually changed something —
-  // render_storage_locations() tears down and rebuilds every row on a
+  // the UI (storage_locations_changed) rebuilds the lists on screen on a
   // bump, which is wasted heap churn on a periodic poll (printer/AMS poll
   // cadence) that lands on an unchanged list far more often than not.
   if (display_state_.storage_locations != locations) {
     display_state_.storage_locations = std::move(locations);
     display_state_.storage_locations_generation++;
+    // Renamed or moved, or the spool was read before the first list.
+    auto &fi = display_state_.current_filament;
+    for (const auto &loc : display_state_.storage_locations)
+      if (loc.id == fi.location_id) fi.storage_location = loc.name;
   }
   unlock_state();
 }
@@ -5142,6 +5152,11 @@ void BambuddyAPIComponent::api_set_spool_location(int spool_id, int location_id)
                  display_state_.current_filament.spool_id == spool_id;
   unlock_state();
   if (showing) api_get_spool(spool_id);
+  // The storage view and the counts next to the locations are out of date.
+  if (get_location_view().kind != LocationView::CLOSED) {
+    api_get_locations();
+    location_view_due_ = true;
+  }
 }
 
 void BambuddyAPIComponent::api_get_power_plug() {
@@ -5549,6 +5564,240 @@ void BambuddyAPIComponent::request_recent_spools() {
   HttpJob job;
   job.kind = HttpJob::FETCH_RECENT_SPOOLS;
   enqueue_job(job);
+}
+
+// ---------------------------------------------------------------------------
+// Storage view: the spools of a location, read from Bambuddy's list of spools
+// (only the ones needed, if it can filter them) a spool at a time.
+// ---------------------------------------------------------------------------
+
+void BambuddyAPIComponent::open_location_view(LocationView::Kind kind, int location_id,
+                                              const std::string &name) {
+  lock_state();
+  location_view_.kind        = kind;
+  location_view_.state       = LocationView::LOADING;
+  location_view_.location_id = location_id;
+  location_view_.name        = name;
+  location_view_.stale       = false;
+  location_view_.total       = 0;
+  location_view_.generation++;
+  location_spools_.clear();
+  location_view_seq_++;
+  unlock_state();
+  location_view_due_ = true;
+}
+
+void BambuddyAPIComponent::close_location_view() {
+  lock_state();
+  if (location_view_.kind != LocationView::CLOSED) {
+    location_view_.kind = LocationView::CLOSED;
+    location_view_.generation++;
+    std::vector<LocationSpool>().swap(location_spools_);
+    location_view_seq_++;
+  }
+  unlock_state();
+}
+
+void BambuddyAPIComponent::refresh_location_view() {
+  lock_state();
+  if (location_view_.state == LocationView::FAILED) {
+    location_view_.state = LocationView::LOADING;
+    location_view_.generation++;
+  }
+  unlock_state();
+  location_view_due_ = true;
+}
+
+bool BambuddyAPIComponent::job_waiting() {
+  if (!job_mutex_) return false;
+  xSemaphoreTake(job_mutex_, portMAX_DELAY);
+  bool waiting = !job_queue_.empty();
+  xSemaphoreGive(job_mutex_);
+  return waiting;
+}
+
+void BambuddyAPIComponent::service_location_view(uint32_t now) {
+  static constexpr uint32_t REFRESH_MS = 5 * 60 * 1000;
+  static constexpr uint32_t RETRY_MS   = 30 * 1000;
+  if (low_power_) return;  // nobody is looking; due again on wake if it got old
+
+  lock_state();
+  if (location_view_.kind == LocationView::CLOSED) {
+    unlock_state();
+    return;
+  }
+  // The locations shown, and how many spools Bambuddy counts in them. The
+  // names are for a spool that has a location name but no id.
+  std::vector<int> ids;
+  std::vector<std::string> names;
+  int count = 0;
+  for (const auto &loc : display_state_.storage_locations) {
+    const bool shown = location_in_view(loc, location_view_.kind, location_view_.location_id, location_view_.name);
+    if (!shown) continue;
+    ids.push_back(loc.id);
+    names.push_back(loc.name);
+    count += loc.spool_count;
+    if (location_view_.kind == LocationView::LOCATION) location_view_.name = loc.name;  // renamed
+  }
+  const bool unassigned = location_view_.kind == LocationView::UNASSIGNED;
+  const bool failed = location_view_.state == LocationView::FAILED || location_view_.stale;
+  const uint32_t seq = location_view_seq_;
+  unlock_state();
+
+  const uint32_t age = now - location_view_read_ms_;
+  if (!location_view_due_.exchange(false) && count == location_view_count_ &&
+      age < (failed ? RETRY_MS : REFRESH_MS))
+    return;
+  if (job_waiting()) {  // the polls just queued some: let them go first
+    location_view_due_ = true;
+    return;
+  }
+
+  // A scan or a tap must not wait for a long list: give way to a queued job
+  // and read again after it.
+  bool yielded = false;
+  auto give_way = [&]() {
+    lock_state();
+    const bool changed = seq != location_view_seq_;
+    unlock_state();
+    if (!changed && !job_waiting()) return false;
+    yielded = true;
+    return true;
+  };
+
+  // The order of the list, and which spools are kept if there are too many.
+  auto before = [](const LocationSpool &a, const LocationSpool &b) {
+    int c = strcasecmp(a.material.c_str(), b.material.c_str());
+    if (c == 0) c = strcasecmp(a.color_name.c_str(), b.color_name.c_str());
+    return c != 0 ? c < 0 : a.id < b.id;
+  };
+  // The UI runs on this core too, at priority 1. Share the time with it while
+  // reading: at this task's own priority the screen would freeze for up to
+  // half a second at a time.
+  struct SharePriority {
+    UBaseType_t before = uxTaskPriorityGet(nullptr);
+    SharePriority() { vTaskPrioritySet(nullptr, 1); }
+    ~SharePriority() { vTaskPrioritySet(nullptr, before); }
+  } share_priority;
+
+  const uint32_t started = millis();
+  int seen = 0, total = 0;
+  size_t bytes = 0;
+  std::vector<LocationSpool> found;
+  bool complete = false;
+  // Ask for only these spools. Bambuddy before 1.4.2 ignores that and sends all
+  // of them, so they are still checked below. All of them too for more
+  // locations than fit in the request (its first line has to fit in 512 bytes).
+  const std::string all_spools = spoolman_inventory_ ? "/spoolman/inventory/spools" : "/inventory/spools";
+  std::string path = all_spools;
+  if (unassigned) path += "?no_location=true";
+  for (size_t i = 0; i < ids.size(); i++)
+    path += (i == 0 ? "?location_id=" : "&location_id=") + std::to_string(ids[i]);
+  if (path.size() > 350) path = all_spools;
+  stream_spool_objects(
+      path,
+      [&](const std::string &obj) {
+        if (give_way()) return true;
+        seen++;
+        bytes += obj.size();
+        const int id = parse_json_int(obj, "id", 0);
+        if (id <= 0) return false;
+        const int loc_id = parse_json_int(obj, "location_id", 0);
+        std::string loc_name = parse_json_string(obj, "storage_location");
+        bool match;
+        if (unassigned)
+          match = loc_id <= 0 && loc_name.empty();
+        else if (loc_id > 0)
+          match = std::find(ids.begin(), ids.end(), loc_id) != ids.end();
+        else
+          match = !loc_name.empty() && std::find(names.begin(), names.end(), loc_name) != names.end();
+        if (!match) return false;
+        total++;
+        if (loc_id > 0) {  // the name as in the list of locations
+          const size_t i = std::find(ids.begin(), ids.end(), loc_id) - ids.begin();
+          if (i < names.size()) loc_name = names[i];
+        }
+        LocationSpool sp;
+        sp.id         = id;
+        sp.material   = parse_json_string(obj, "material");
+        sp.subtype    = parse_json_string(obj, "subtype");
+        sp.color_name = parse_json_string(obj, "color_name");
+        sp.brand      = parse_json_string(obj, "brand");
+        std::string rgba = parse_json_string(obj, "rgba");
+        if (rgba.size() >= 6) sp.color_hex = rgba.substr(0, 6);
+        sp.location       = std::move(loc_name);
+        sp.label_weight_g = parse_json_float(obj, "label_weight", 0.0f);
+        sp.remaining_g    = std::max(0.0f, sp.label_weight_g - parse_json_float(obj, "weight_used", 0.0f));
+        if (found.size() < LocationView::MAX_SPOOLS) {
+          found.push_back(std::move(sp));
+        } else {
+          auto last = std::max_element(found.begin(), found.end(), before);
+          if (before(sp, *last)) *last = std::move(sp);
+        }
+        return false;
+      },
+      &complete);
+
+  // Which of them are loaded, and where, in any printer. Without an answer the
+  // list is still right, only without that. Over the connection the polls keep
+  // open: setting up another one takes longer than the request.
+  std::string resp;
+  if (complete && !found.empty() && !give_way() &&
+      http_get_api(spoolman_inventory_ ? "/spoolman/inventory/slot-assignments/all" : "/inventory/assignments",
+                   resp)) {
+    for (const auto &obj : json_array_objects(resp)) {
+      int id = parse_json_int(obj, "spool_id", 0);
+      if (id <= 0 && spoolman_inventory_) id = parse_json_int(obj, "spoolman_spool_id", 0);
+      for (auto &sp : found) {
+        if (sp.id != id) continue;
+        const int ams_id = parse_json_int(obj, "ams_id", -1);
+        const int tray_id = parse_json_int(obj, "tray_id", 0);
+        const std::string label = parse_json_string(obj, "ams_label");
+        sp.printer = parse_json_string(obj, "printer_name");
+        if (ams_id == 254 || ams_id == 255) {  // external spool; tray 1 is a second one
+          sp.slot = tray_id == 1 ? "Ext-R" : "Ext";
+        } else if (ams_id >= 128) {  // AMS HT: one slot
+          sp.slot = !label.empty() ? label : std::string("AMS HT-") + (char) ('A' + (ams_id - 128) % 26);
+        } else if (ams_id >= 0) {
+          sp.slot = (!label.empty() ? label : std::string("AMS-") + (char) ('A' + ams_id % 26)) +
+                    " \xC2\xB7 " + std::to_string(tray_id + 1);
+        }
+      }
+    }
+  }
+  if (yielded) {
+    location_view_due_ = true;
+    return;
+  }
+  location_view_read_ms_ = millis();
+  location_view_count_   = count;
+  std::sort(found.begin(), found.end(), before);
+  if (complete)
+    ESP_LOGI(TAG, "Storage view: %d of %d spools read, %u KB in %u ms", total, seen,
+             (unsigned) (bytes / 1024), (unsigned) (location_view_read_ms_ - started));
+  else
+    ESP_LOGW(TAG, "Storage view: spool list incomplete after %d spools", seen);
+
+  lock_state();
+  if (seq == location_view_seq_) {
+    if (complete) {
+      if (location_view_.state != LocationView::READY || location_view_.total != total ||
+          location_spools_ != found) {
+        location_spools_ = std::move(found);
+        location_view_.generation++;
+      }
+      location_view_.state      = LocationView::READY;
+      location_view_.stale      = false;
+      location_view_.total      = total;
+      location_view_.updated_ms = location_view_read_ms_;
+    } else if (location_view_.state == LocationView::READY) {
+      location_view_.stale = true;  // keep showing what was read before
+    } else if (location_view_.state != LocationView::FAILED) {
+      location_view_.state = LocationView::FAILED;
+      location_view_.generation++;
+    }
+  }
+  unlock_state();
 }
 
 void BambuddyAPIComponent::request_storage_locations() {

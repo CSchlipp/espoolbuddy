@@ -71,10 +71,7 @@ lvgl:
       radius: 6
     # Storage-location badge — dark purple bg/border/text, matching Bambuddy's
     # own UI convention for a linked location. First purple accent in the app.
-    # Used both by the static badge on the NFC spool-detail view (tab_nfc.yaml)
-    # and by the dynamically-built rows on the Storage Locations settings
-    # screen (render_storage_locations script, app.yaml), so both draw from
-    # one definition.
+    # Used by the badge on the NFC spool-detail view (tab_nfc.yaml).
     - id: sty_location_badge
       bg_color: 0xE4D4F7
       border_color: 0x5B2C87
@@ -490,27 +487,6 @@ lvgl:
                                                     - lambda: 'lv_obj_set_hidden(id(content_features), false);'
                                                 widgets:
                                                   - label: {flex_grow: 1, text: "Features", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
-                                                  - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
-                                            - button:
-                                                id: btn_storage_page
-                                                grid_cell_row_pos: 2
-                                                grid_cell_column_pos: 0
-                                                styles: sty_card
-                                                scrollbar_mode: "OFF"
-                                                layout:
-                                                  type: flex
-                                                  flex_flow: row
-                                                  flex_align_cross: center
-                                                  flex_align_track: center
-                                                pad_left: 16
-                                                pad_right: 16
-                                                on_click:
-                                                  then:
-                                                    - lambda: |-
-                                                        lv_obj_set_hidden(id(content_storage), false);
-                                                        bambuddy->request_storage_locations();
-                                                widgets:
-                                                  - label: {flex_grow: 1, text: "Storage Locations", text_font: roboto_16, pad_top: 4, text_color: 0xDDDDEE}
                                                   - label: {text: "\U000F0142", text_font: mdi_24, pad_top: 6, text_color: 0x7B9EFF}
 
                                 # ---- App version (bottom-left; text set in apply_tab from
@@ -933,7 +909,7 @@ lvgl:
 
                                             # ---- Row: Clear Location on AMS Load (Off | On segments).
                                             #      Last row, hidden until Bambuddy has a storage
-                                            #      location (render_storage_locations) ----
+                                            #      location (storage_locations_changed) ----
                                             - obj:
                                                 id: row_clearloc_toggle
                                                 hidden: true
@@ -1372,84 +1348,7 @@ lvgl:
                                                       widgets:
                                                         - label: {id: lbl_wifi_off, text: "Off", text_font: roboto_16, pad_top: 4, text_color: 0x8888AA, align: CENTER}
 
-                                # ---- Storage Locations subpage (overlays full content_cfg
-                                #      area, same pattern as content_system/content_features/
-                                #      content_sleep). Rows are built
-                                #      dynamically in C++ (render_storage_locations script)
-                                #      rather than hand-unrolled here, since the location count
-                                #      isn't knowable at YAML-authoring time — see that script
-                                #      for the rendering code. ----
-                                - obj:
-                                    id: content_storage
-                                    width: 100%
-                                    height: 100%
-                                    bg_color: 0x12121A
-                                    bg_opa: COVER
-                                    border_width: 0
-                                    radius: 0
-                                    pad_all: 0
-                                    scrollbar_mode: "OFF"
-                                    hidden: true
-                                    layout:
-                                      type: flex
-                                      flex_flow: column
-                                      pad_row: 6
-                                    widgets:
-                                      # Header with back button
-                                      - obj:
-                                          width: 100%
-                                          height: 28
-                                          styles: sty_bar
-                                          scrollbar_mode: "OFF"
-                                          widgets:
-                                            - button:
-                                                width: 40
-                                                height: 28
-                                                bg_opa: TRANSP
-                                                border_width: 0
-                                                radius: 0
-                                                pad_all: 0
-                                                scrollbar_mode: "OFF"
-                                                on_click:
-                                                  then:
-                                                    - lambda: 'lv_obj_set_hidden(id(content_storage), true);'
-                                                widgets:
-                                                  - label: {text: "\U000F0141", text_font: mdi_24, text_color: 0x7B9EFF, align: CENTER}
-                                            - label:
-                                                width: 100%
-                                                text: "Storage Locations"
-                                                text_font: roboto_20
-                                                pad_top: 5
-                                                text_color: 0x7B9EFF
-                                                text_align: CENTER
-                                                align: CENTER
-                                      # Separator
-                                      - obj:
-                                          width: 100%
-                                          height: 1
-                                          bg_color: 0x454572
-                                          bg_opa: COVER
-                                          border_width: 0
-                                          radius: 0
-                                          scrollbar_mode: "OFF"
-
-                                      # Rows built/torn down at runtime by render_storage_locations
-                                      # (app.yaml) — see that script. Empty here by design.
-                                      - obj:
-                                          id: content_storage_rows
-                                          width: 100%
-                                          flex_grow: 1
-                                          bg_opa: TRANSP
-                                          border_width: 0
-                                          pad_all: 0
-                                          pad_left: 8
-                                          pad_right: 8
-                                          scrollbar_mode: "AUTO"
-                                          layout:
-                                            type: flex
-                                            flex_flow: column
-                                            pad_row: 6
-                                          widgets: []
+                          - !include lvgl/storage_view.yaml
 
                     # ---------------- BOTTOM NAV ----------------
                     - obj:
@@ -1505,6 +1404,25 @@ lvgl:
                                     text: "\U000F0472"
                                     text_font: mdi_30
                                     text_color: 0x8585B8
+                                    align: CENTER
+                          # Hidden until Bambuddy has a storage location
+                          # (storage_locations_changed).
+                          - button:
+                              id: nav_storage
+                              flex_grow: 1
+                              height: 40
+                              styles: sty_navbtn
+                              hidden: true
+                              on_click:
+                                then:
+                                  # Always the list, also from one of its locations.
+                                  - lambda: 'id(shelf_goto).execute(bambuddy_api::LocationView::CLOSED, 0, "");'
+                              widgets:
+                                - label:
+                                    id: tic_storage
+                                    text: "\U000F125F"
+                                    text_font: mdi_30
+                                    text_color: 0xAAAACC
                                     align: CENTER
                           - button:
                               flex_grow: 1
@@ -2980,8 +2898,8 @@ lvgl:
                                 - label: {id: keypad_enter_lbl, text: "Assign", text_font: roboto_16, text_color: 0x4CAF50, align: CENTER}
 
               # ================ LOCATION LINK MODAL ===========================
-              # Shown while "link mode" is armed (Storage Locations screen's
-              # "Scan to Link" button — bambuddy->begin_link_location_tag()).
+              # Shown while "link mode" is armed (the tag button of a location
+              # on the Storage tab — bambuddy->begin_link_location_tag()).
               # Visibility just mirrors display_state_.location_link_pending_id
               # > 0 every tick (interval lambda, app.yaml) rather than being
               # driven by a click, since the thing that closes it — a tag
@@ -3057,7 +2975,7 @@ lvgl:
               # bambuddy->snapshot().plugs the tile itself reads its single
               # plug's state from. Rows are built/torn down at runtime by
               # render_plug_list (app.yaml), same dynamic-rows idiom as
-              # content_storage_rows above; empty here by design. Deliberately
+              # shelf_rows (storage_view.yaml); empty here by design. Deliberately
               # has no auto-close on toggle — Close is the only way out, so
               # multiple plugs can be flipped one after another.
               #
@@ -3142,6 +3060,112 @@ lvgl:
                                   - lambda: 'lv_obj_set_hidden(id(plug_list_modal), true);'
                               widgets:
                                 - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
+
+              # ================ STORAGE VIEW: SPOOL POPUP =====================
+              # Opened by a row of the storage view (shelf_spool_open in
+              # app.yaml). Declared before location_pick_modal, which Move opens.
+              - obj:
+                  id: shelf_spool_modal
+                  width: 100%
+                  height: 100%
+                  bg_opa: TRANSP
+                  border_width: 0
+                  radius: 0
+                  pad_all: 0
+                  scrollbar_mode: "OFF"
+                  scrollable: false
+                  hidden: true
+                  widgets:
+                    - obj:
+                        width: 85%
+                        height: SIZE_CONTENT
+                        align: CENTER
+                        bg_color: 0x1A1A2C
+                        bg_opa: COVER
+                        border_color: 0x8585B8
+                        border_width: 2
+                        border_opa: COVER
+                        radius: 12
+                        pad_all: 14
+                        scrollbar_mode: "OFF"
+                        scrollable: false
+                        shadow_width: 16
+                        shadow_offset_x: 0
+                        shadow_offset_y: 6
+                        shadow_spread: 2
+                        shadow_color: 0x000000
+                        shadow_opa: COVER
+                        layout:
+                          type: flex
+                          flex_flow: column
+                          pad_row: 8
+                        widgets:
+                          - label: {id: shelf_spool_title, width: 100%, height: 24, text: "", text_font: roboto_20, text_color: 0xFFFFFF, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_sub, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xBBBBCC, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_where, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xAFA9EC, text_align: CENTER, long_mode: DOT}
+                          - label: {id: shelf_spool_loaded, width: 100%, height: 20, text: "", text_font: roboto_16, text_color: 0xBBBBCC, text_align: CENTER, long_mode: DOT, hidden: true}
+                          - obj:
+                              width: 100%
+                              height: 44
+                              bg_opa: TRANSP
+                              border_width: 0
+                              pad_all: 0
+                              pad_top: 4
+                              scrollbar_mode: "OFF"
+                              scrollable: false
+                              layout:
+                                type: flex
+                                flex_flow: row
+                                pad_column: 8
+                              widgets:
+                                - button:
+                                    id: shelf_move_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x7BB4FF
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    on_click:
+                                      then:
+                                        - script.execute: shelf_spool_move
+                                    widgets:
+                                      - label: {text: "Move", text_font: roboto_16, text_color: 0x7BB4FF, align: CENTER}
+                                # Only with a label printer package (shelf_spool_open).
+                                - button:
+                                    id: shelf_print_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x7BB4FF
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    hidden: true
+                                    on_click:
+                                      then:
+                                        - lambda: |-
+                                            #ifdef USE_LABEL_PRINTER
+                                            if (label_printer::global_label_printer != nullptr)
+                                              label_printer::global_label_printer->print_spool(id(shelf_spool_id));
+                                            #endif
+                                    widgets:
+                                      - label: {id: shelf_print_lbl, width: 100%, text: "Print Label", text_font: roboto_16, text_color: 0x7BB4FF, text_align: CENTER, long_mode: WRAP, align: CENTER}
+                                - button:
+                                    id: shelf_spool_close_btn
+                                    flex_grow: 1
+                                    height: 40
+                                    bg_color: 0x1E2040
+                                    border_color: 0x8585B8
+                                    border_width: 2
+                                    radius: 6
+                                    scrollbar_mode: "OFF"
+                                    on_click:
+                                      then:
+                                        - lambda: 'lv_obj_set_hidden(id(shelf_spool_modal), true);'
+                                    widgets:
+                                      - label: {text: "Close", text_font: roboto_16, text_color: 0xDDDDEE, align: CENTER}
 
               # ================ LOCATION PICKER ===============================
               # Opened from the location badge on the NFC spool view
