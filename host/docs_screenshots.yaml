@@ -71,14 +71,17 @@ esphome:
         - lambda: 'lv_obj_set_hidden(id(shelf_spool_modal), true);'
         - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
-        # The Garage (all) group, then the tag button of one of its shelves
+        # The Garage (all) group, then one of its shelves as the home location
         - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 3), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: storage-group}
         - lambda: 'lv_obj_send_event(id(shelf_back_btn), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
         - lambda: 'lv_obj_send_event(lv_obj_get_child(id(shelf_rows), 4), LV_EVENT_CLICKED, nullptr);'
+        - lambda: 'lv_obj_send_event(id(shelf_home_btn), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: storage-home}
+        - lambda: 'lv_obj_send_event(id(shelf_home_btn), LV_EVENT_CLICKED, nullptr);'
         - lambda: 'lv_obj_send_event(id(shelf_tag_btn), LV_EVENT_CLICKED, nullptr);'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: storage-link}
@@ -108,6 +111,17 @@ esphome:
         - lambda: 'bambuddy->on_tag_scanned("04A1B2C3D4E5F6", "", 0x00, "ntag", nullptr, "ndef");'
         - delay: 1200ms
         - snapshot.take: {id: main_display, filename: nfc-spool}
+
+        # Store here, only with a home location: Garage / Shelf 1, for this step
+        - lambda: |-
+            id(home_loc) = 4;
+            id(home_kind) = bambuddy_api::LocationView::LOCATION;
+        - delay: 1200ms
+        - snapshot.take: {id: main_display, filename: nfc-store-here}
+        - lambda: |-
+            id(home_loc) = 0;
+            id(home_kind) = bambuddy_api::LocationView::CLOSED;
+        - delay: 500ms
 
         # Quick Weight, stable reading: recorded directly
         - lambda: 'lv_obj_send_event(id(btn_nfc_weight), LV_EVENT_CLICKED, nullptr);'

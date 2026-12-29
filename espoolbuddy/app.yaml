@@ -139,6 +139,25 @@ globals:
   - id: location_pick_shelf  # the location picker moves a spool of the storage view (Move)
     type: bool
     initial_value: "false"
+  - id: location_pick_group  # the location picker only offers this group of locations, "" = all
+    type: std::string
+    restore_value: no
+    initial_value: '""'
+  # Home location of this console, set with the house on the Storage tab: shown
+  # after a minute without use, and where "Store here" on the NFC tab puts a
+  # spool. A LocationView::Kind (0 = none), with a location ID or a group name.
+  - id: home_kind
+    type: int
+    restore_value: yes
+    initial_value: "0"
+  - id: home_loc
+    type: int
+    restore_value: yes
+    initial_value: "0"
+  - id: home_group
+    type: std::string
+    restore_value: yes
+    max_restore_data_length: 254
   - id: shelf_browse         # the storage view shows the list of locations, not one's spools
     type: bool
     initial_value: "false"
@@ -565,8 +584,11 @@ script:
           id(update_shelf_tag).execute();
 
   # Open the location picker (location_pick_modal in lvgl.yaml) from the
-  # location badge, for the spool shown on the NFC tab.
+  # location badge, for the spool shown on the NFC tab. group: only offer the
+  # locations of this group ("Store here"), "" for all and None.
   - id: location_pick_open
+    parameters:
+      group: string
     then:
       - lambda: |-
           auto s = bambuddy->snapshot();
@@ -574,6 +596,7 @@ script:
           if (!s.spool_selected || fi.spool_id <= 0) return;
           id(location_pick_scan)    = 0;
           id(location_pick_shelf)   = false;
+          id(location_pick_group)   = group;
           id(location_pick_spool)   = fi.spool_id;
           id(location_pick_current) = fi.storage_location;
           std::string sub = "Spool #" + std::to_string(fi.spool_id);
@@ -593,6 +616,7 @@ script:
           auto s = bambuddy->snapshot();
           if (s.spool_selected || s.last_tag_uid.empty()) return;
           id(location_pick_scan)    = s.nfc_scan_generation;
+          id(location_pick_group)   = "";
           id(location_pick_shelf)   = false;
           id(location_pick_spool)   = 0;
           id(location_pick_current) = "";
@@ -674,8 +698,10 @@ script:
           };
           const std::string &cur = id(location_pick_current);
           const bool link = id(location_pick_scan) != 0;
-          if (!link) add_row(0, "None", "", cur.empty());
+          const std::string &group = id(location_pick_group);
+          if (!link && group.empty()) add_row(0, "None", "", cur.empty());
           for (const auto &loc : locs) {
+            if (!group.empty() && !bambuddy_api::location_in_group(loc.name, group)) continue;
             char sub[24];
             snprintf(sub, sizeof(sub), "%d spool%s", loc.spool_count, loc.spool_count == 1 ? "" : "s");
             if (link)
@@ -687,6 +713,22 @@ script:
             lv_obj_update_layout(parent);
             lv_obj_scroll_to_view(current_row, LV_ANIM_OFF);
           }
+
+  # "Store here" on the NFC tab: move the spool shown to the home location. If
+  # that is a group, pick which of its locations.
+  - id: store_here
+    then:
+      - lambda: |-
+          const auto s = bambuddy->snapshot();
+          if (!s.spool_selected || s.current_filament.spool_id <= 0) return;
+          std::vector<int> home;
+          for (const auto &l : s.storage_locations)
+            if (bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group)))
+              home.push_back(l.id);
+          if (home.size() == 1)
+            bambuddy->set_spool_location(s.current_filament.spool_id, home[0]);
+          else if (!home.empty())
+            id(location_pick_open).execute(id(home_group));
 
   # ---- Storage view (content_shelf, lvgl/storage_view.yaml) ----
   # The Storage tab: two lists in one panel, the storage locations
@@ -728,6 +770,7 @@ script:
           id(shelf_browse) = id(shelf_kind) == bambuddy_api::LocationView::CLOSED;
           lv_obj_set_hidden(id(shelf_back_icon), id(shelf_browse));
           lv_obj_set_clickable(id(shelf_back_btn), !id(shelf_browse));
+          id(update_shelf_home).execute();
           id(update_shelf_tag).execute();
           if (id(shelf_browse)) {
             bambuddy->close_location_view();
@@ -740,6 +783,19 @@ script:
                                          id(shelf_name));
             id(shelf_tick).execute();
           }
+
+  # The house in the header: filled when what is shown is the home location.
+  # Not for the list of locations or the spools without one.
+  - id: update_shelf_home
+    then:
+      - lambda: |-
+          const int kind = id(shelf_kind);
+          const bool group = kind == bambuddy_api::LocationView::GROUP;
+          lv_obj_set_hidden(id(shelf_home_btn), !group && kind != bambuddy_api::LocationView::LOCATION);
+          const bool home = kind == id(home_kind) &&
+              (group ? id(shelf_name) == id(home_group) : id(shelf_loc) == id(home_loc));
+          lv_label_set_text(id(shelf_home_icon), home ? "\U000F02DC" : "\U000F06A1");
+          lv_obj_set_style_text_color(id(shelf_home_icon), lv_color_hex(home ? 0x4ECDC4 : 0xAAAACC), LV_PART_MAIN);
 
   # The tag button in the header, for a single location: teal when it has a tag.
   - id: update_shelf_tag
@@ -773,6 +829,18 @@ script:
             lv_obj_set_hidden(id(location_link_modal), false);
             return;
           }
+
+  - id: shelf_home_toggle
+    then:
+      - lambda: |-
+          const int kind = id(shelf_kind);
+          const bool group = kind == bambuddy_api::LocationView::GROUP;
+          const bool home = kind == id(home_kind) &&
+              (group ? id(shelf_name) == id(home_group) : id(shelf_loc) == id(home_loc));
+          id(home_kind)  = home ? 0 : kind;
+          id(home_loc)   = home || group ? 0 : id(shelf_loc);
+          id(home_group) = home || !group ? "" : id(shelf_name);
+          id(update_shelf_home).execute();
 
   # Called on every tab switch: stop reading the list and free the rows.
   - id: shelf_close
@@ -1168,6 +1236,7 @@ script:
             if (sp.id != id(shelf_spool_id)) continue;
             id(location_pick_scan)    = 0;
             id(location_pick_shelf)   = true;
+            id(location_pick_group)   = "";
             id(location_pick_spool)   = sp.id;
             id(location_pick_current) = sp.location;
             std::string sub = "Spool #" + std::to_string(sp.id);
@@ -2339,6 +2408,17 @@ script:
             }
             #endif
 
+            // Store here: with a home location that the spool isn't in yet.
+            {
+              bool home = false, stored = false;
+              for (const auto &l : s.storage_locations) {
+                if (!bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group))) continue;
+                home = true;
+                stored |= l.name == fi.storage_location;
+              }
+              lv_obj_set_hidden(id(btn_nfc_store), !home || stored || fi.spool_id <= 0);
+            }
+
             // ---- Pending load note beside Done (bambuddy#3756): teal while a
             // slot loads, amber when nothing was assigned ----
             if (!s.assign_note.empty() && fi.spool_id > 0) {
@@ -2351,6 +2431,7 @@ script:
               lv_obj_set_hidden(id(nfc_assign_note), false);
               lv_obj_set_hidden(id(btn_nfc_weight), true);
               lv_obj_set_hidden(id(btn_nfc_print), true);
+              lv_obj_set_hidden(id(btn_nfc_store), true);
             } else {
               lv_obj_set_hidden(id(nfc_assign_note), true);
             }
@@ -2611,11 +2692,18 @@ script:
 
           // ---- Storage view ----
           // A location tag scanned with nothing on the NFC tab opens it on the
-          // Storage tab, unless a dialog is up.
+          // Storage tab, and so does the home location after a minute without
+          // use, unless a dialog is up.
           {
             static uint32_t prev_tag_gen = 0;
-            if (s.location_tag_generation != prev_tag_gen) {
-              prev_tag_gen = s.location_tag_generation;
+            const bool tag = s.location_tag_generation != prev_tag_gen;
+            prev_tag_gen = s.location_tag_generation;
+            const bool at_home = id(active_tab) == 4 && id(shelf_kind) == id(home_kind) &&
+                (id(home_kind) == bambuddy_api::LocationView::GROUP ? id(shelf_name) == id(home_group)
+                                                                    : id(shelf_loc) == id(home_loc));
+            const bool go_home = !tag && id(home_kind) != 0 && !at_home &&
+                                 lv_disp_get_inactive_time(NULL) >= 60000;
+            if (tag || go_home) {
               lv_obj_t *blockers[] = {id(ams_modal_card), id(printer_modal), id(confirm_modal),
                                       id(keypad_modal), id(plate_clear_popup), id(tag_write_modal),
                                       id(location_link_modal), id(plug_list_modal),
@@ -2624,9 +2712,15 @@ script:
               bool blocked = s.spool_selected;
               for (auto *b : blockers) blocked |= !lv_obj_is_hidden(b);
               for (const auto &l : s.storage_locations) {
-                if (blocked || l.id != s.location_tag_id) continue;
+                if (blocked) break;
+                if (tag ? l.id != s.location_tag_id
+                        : !bambuddy_api::location_in_view(l, id(home_kind), id(home_loc), id(home_group))) continue;
                 id(qs_close).execute();
-                id(shelf_goto).execute(bambuddy_api::LocationView::LOCATION, l.id, l.name);
+                if (go_home && id(home_kind) == bambuddy_api::LocationView::GROUP)
+                  id(shelf_goto).execute(bambuddy_api::LocationView::GROUP, 0, id(home_group));
+                else
+                  id(shelf_goto).execute(bambuddy_api::LocationView::LOCATION, l.id, l.name);
+                break;
               }
             }
           }

@@ -132,6 +132,19 @@ through every screen.
   <img src="images/ui/full/storage-group.png" alt="Garage, 5 spools: the same rows, with Shelf 1, Shelf 2 or Shelf 3 below each brand" width="360">
   <img src="images/ui/full/storage-spool.png" alt="Popup for spool #31, Polymaker PETG Forest Green, 370 of 1000 g, Shelf A, with Move, Print Label and Close" width="360">
 
+- **Home location**: for a console that belongs to a shelf, rack or room.
+  Open the location, or an **(all)** group, on the Storage tab and tap the
+  house at the top right; it turns solid. Tap it again to have no home. Each
+  console has its own home, kept across restarts.
+  - **Going back**: after a minute without use the console returns to its
+    home, unless a spool or a dialog is open. Dimming and sleep work as before.
+  - **Store here**: the NFC tab offers this for a spool that is stored
+    somewhere else. It moves the spool to the home location or, if home is a
+    group, asks which of its locations.
+
+  <img src="images/ui/full/storage-home.png" alt="Garage / Shelf 1 with a solid house at the top right: it is this console's home" width="360">
+  <img src="images/ui/full/nfc-store-here.png" alt="Scanned spool with a purple Store here button between Print Label and Done" width="360">
+
 - **Unknown tag → create a spool entry**: scanning a tag with no matching
   spool in Bambuddy opens the unlinked-tag panel with an **Add to
   Inventory** button. For a Bambu Lab tag the new spool is populated from

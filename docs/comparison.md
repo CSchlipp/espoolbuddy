@@ -72,6 +72,7 @@ storage-location tags, AMS-removal staging) works on both.
 | Storage locations: pick one on screen, or clear it | ✅ | ❌ |
 | Storage locations: link tags to locations | ✅ | ❌ |
 | Storage locations: see which spools are in one | ✅ | ❌ |
+| Storage locations: a home location to return to, and **Store here** | ✅ | ❌ |
 | Build-plate-clear prompt | ✅ | ✅ |
 | AMS overview, slot details, manual slot assignment | ✅ | ❌ |
 | Switch printer | ✅ | ✅ |

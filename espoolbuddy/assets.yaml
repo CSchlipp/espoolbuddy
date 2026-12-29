@@ -185,6 +185,8 @@ font:
       - "\U000F042B"   # printer-3d (printer status icon)
       - "\U000F0143"   # chevron-up (quick-settings grab handle)
       - "\U000F0396"   # nfc (Storage tab: a location's tag)
+      - "\U000F02DC"   # home (Storage tab: this is the console's home location)
+      - "\U000F06A1"   # home-outline (Storage tab: make it the home location)
       - "\U000F006E"   # backspace (spool-ID keypad)
   - file: "https://github.com/Templarian/MaterialDesign-Webfont/raw/master/fonts/materialdesignicons-webfont.ttf"
     id: mdi_30
